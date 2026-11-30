@@ -186,12 +186,30 @@ struct AI_ThinkingStruct
     u8 aiLogicId;
     u8 filler12[6];
     u8 simulatedRNG[MAX_MON_MOVES];
+    // The AI mon's attacks measured against the target, worked out when a script first asks
+    bool8 damagesReady;
+    u8 damagesTarget;
+    u8 unusableMoves;  // moves it can't pick this turn, as bits
+    u8 bestMoves;      // the attack(s) that get the KO soonest, see get_how_powerful_move_is
+    bool8 targetDamageReady;
+    s32 targetDamage;  // the most the AI expects the target to do to the AI mon with one attack
+    s32 moveDamages[MAX_MON_MOVES]; // before the damage roll
+    struct BattlePokemon target;    // the target as far as the AI knows it
 };
 
 struct UsedMoves
 {
     u16 moves[MAX_MON_MOVES];
     u16 unknown[MAX_MON_MOVES];
+};
+
+// What has been seen of a mon since the battle began. The per-battler history below only covers
+// whoever is out, so it's saved here when a mon leaves and brought back when it returns.
+struct AiPartyMon
+{
+    u16 moves[MAX_MON_MOVES];
+    u8 ability;
+    u8 itemEffect;
 };
 
 struct BattleHistory
@@ -201,6 +219,8 @@ struct BattleHistory
     u8 itemEffects[MAX_BATTLERS_COUNT];
     u16 trainerItems[MAX_BATTLERS_COUNT];
     u8 itemsNo;
+    u8 justSwitchedIn; // battlers that came in and haven't been asked what to do since, as bits
+    struct AiPartyMon partyMons[NUM_BATTLE_SIDES][PARTY_SIZE];
 };
 
 struct BattleScriptsStack

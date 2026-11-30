@@ -28,7 +28,7 @@ Soilydude - Wild Pokémon Drop Held Item on Fainting
 
 Anon822 - Unreal Time Clock
 
-The RomHacking Hideout Team for their quick catch menu
+The RomHacking Hideout Team for their quick catch menu, and Trainer Ai improvements
 
 The Project Pokemon Team as the PKHeX code was reference for PID creation
 

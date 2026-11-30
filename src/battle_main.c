@@ -3668,8 +3668,7 @@ void SwitchInClearSetData(void)
     gCurrentMove = MOVE_NONE;
     gBattleStruct->arenaTurnCounter = 0xFF;
 
-    ClearBattlerMoveHistory(gActiveBattler);
-    ClearBattlerAbilityHistory(gActiveBattler);
+    RestoreBattlerHistory(gActiveBattler);
 }
 
 void FaintClearSetData(void)
@@ -3763,6 +3762,7 @@ void FaintClearSetData(void)
 
     ClearBattlerMoveHistory(gActiveBattler);
     ClearBattlerAbilityHistory(gActiveBattler);
+    ClearBattlerItemEffectHistory(gActiveBattler);
 }
 
 static void BattleIntroGetMonsData(void)

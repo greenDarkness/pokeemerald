@@ -251,12 +251,15 @@
 	.4byte \param1
 	.endm
 
-	.macro nop_2A
+	@ funcResult = how many hits the target needs to faint the user as far as the AI can tell, 0 if it can't
+	.macro get_hits_for_target_to_faint_user
 	.byte 0x2a
 	.endm
 
-	.macro nop_2B
+	@ jumps if the considered move would miss a target that is up in the air, underground or underwater
+	.macro if_target_out_of_reach ptr:req
 	.byte 0x2b
+	.4byte \ptr
 	.endm
 
 	.macro count_usable_party_mons battler:req
@@ -287,8 +290,11 @@
 	.4byte \param1
 	.endm
 
-	.macro nop_32
+	@ jumps if the AI expects the target to do at least this percentage of the user's max HP with one attack
+	.macro if_target_damage_at_least percent:req, ptr:req
 	.byte 0x32
+	.byte \percent
+	.4byte \ptr
 	.endm
 
 	.macro nop_33

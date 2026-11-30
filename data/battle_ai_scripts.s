@@ -50,10 +50,9 @@ gBattleAI_ScriptsTable::
 
 AI_CheckBadMove:
 	if_target_is_ally AI_Ret
-	if_move MOVE_FISSURE, AI_CBM_CheckIfNegatesType
-	if_move MOVE_HORN_DRILL, AI_CBM_CheckIfNegatesType
-	get_how_powerful_move_is
-	if_equal MOVE_POWER_OTHER, AI_CheckBadMove_CheckSoundproof
+	if_target_out_of_reach Score_Minus10
+	get_considered_move_power
+	if_equal 0, AI_CheckBadMove_CheckSoundproof
 AI_CBM_CheckIfNegatesType:
 	if_type_effectiveness AI_EFFECTIVENESS_x0, Score_Minus10
 	get_ability AI_TARGET
@@ -87,8 +86,6 @@ CheckIfLevitateCancelsGroundMove:
 	get_curr_move_type
 	if_equal_ TYPE_GROUND, Score_Minus10
 AI_CheckBadMove_CheckSoundproof_:
-	get_how_powerful_move_is
-	if_equal MOVE_POWER_OTHER, AI_CheckBadMove_CheckSoundproof  @ Pointless check
 AI_CheckBadMove_CheckSoundproof:
 	get_ability AI_TARGET
 	if_not_equal ABILITY_SOUNDPROOF, AI_CheckBadMove_CheckEffect
@@ -101,6 +98,7 @@ AI_CheckBadMove_CheckSoundproof:
 	if_move MOVE_UPROAR, Score_Minus10
 	if_move MOVE_METAL_SOUND, Score_Minus10
 	if_move MOVE_GRASS_WHISTLE, Score_Minus10
+	if_move MOVE_HYPER_VOICE, Score_Minus10
 AI_CheckBadMove_CheckEffect:
 	if_effect EFFECT_SLEEP, AI_CBM_Sleep
 	if_effect EFFECT_EXPLOSION, AI_CBM_Explosion
@@ -195,7 +193,7 @@ AI_CheckBadMove_CheckEffect:
 	if_effect EFFECT_MEMENTO, AI_CBM_Memento
 	if_effect EFFECT_FOCUS_PUNCH, AI_CBM_HighRiskForDamage
 	if_effect EFFECT_HELPING_HAND, AI_CBM_HelpingHand
-	if_effect EFFECT_TRICK, AI_CBM_TrickAndKnockOff
+	if_effect EFFECT_TRICK, AI_CBM_Trick
 	if_effect EFFECT_INGRAIN, AI_CBM_Ingrain
 	if_effect EFFECT_SUPERPOWER, AI_CBM_HighRiskForDamage
 	if_effect EFFECT_RECYCLE, AI_CBM_Recycle
@@ -211,6 +209,10 @@ AI_CheckBadMove_CheckEffect:
 	if_effect EFFECT_WATER_SPORT, AI_CBM_WaterSport
 	if_effect EFFECT_CALM_MIND, AI_CBM_CalmMind
 	if_effect EFFECT_DRAGON_DANCE, AI_CBM_DragonDance
+	if_effect EFFECT_YAWN, AI_CBM_Yawn
+	if_effect EFFECT_TEETER_DANCE, AI_CBM_Confuse
+	if_effect EFFECT_LOCK_ON, AI_CBM_LockOn
+	if_effect EFFECT_TAUNT, AI_CBM_Taunt
 	end
 
 AI_CBM_Sleep:
@@ -219,6 +221,7 @@ AI_CBM_Sleep:
 	if_equal ABILITY_VITAL_SPIRIT, Score_Minus10
 	if_status AI_TARGET, STATUS1_ANY, Score_Minus10
 	if_side_affecting AI_TARGET, SIDE_STATUS_SAFEGUARD, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	end
 
 AI_CBM_Explosion:
@@ -236,10 +239,12 @@ AI_CBM_Explosion_End:
 
 AI_CBM_Nightmare:
 	if_status2 AI_TARGET, STATUS2_NIGHTMARE, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	if_not_status AI_TARGET, STATUS1_SLEEP, Score_Minus8
 	end
 
 AI_CBM_DreamEater:
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	if_not_status AI_TARGET, STATUS1_SLEEP, Score_Minus8
 	if_type_effectiveness AI_EFFECTIVENESS_x0, Score_Minus10
 	end
@@ -306,6 +311,8 @@ AI_CBM_AccDown:
 AI_CBM_EvasionDown:
 	if_stat_level_equal AI_TARGET, STAT_EVASION, MIN_STAT_STAGE, Score_Minus10
 CheckIfAbilityBlocksStatChange:
+	if_side_affecting AI_TARGET, SIDE_STATUS_MIST, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	get_ability AI_TARGET
 	if_equal ABILITY_CLEAR_BODY, Score_Minus10
 	if_equal ABILITY_WHITE_SMOKE, Score_Minus10
@@ -334,11 +341,13 @@ AI_CBM_Haze_End:
 AI_CBM_Roar:
 	count_usable_party_mons AI_TARGET
 	if_equal 0, Score_Minus10
+	if_status3 AI_TARGET, STATUS3_ROOTED, Score_Minus10
 	get_ability AI_TARGET
 	if_equal ABILITY_SUCTION_CUPS, Score_Minus10
 	end
 
 AI_CBM_Toxic:
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	get_target_type1
 	if_equal TYPE_STEEL, Score_Minus10
 	if_equal TYPE_POISON, Score_Minus10
@@ -385,6 +394,7 @@ AI_CBM_FocusEnergy:
 
 AI_CBM_Confuse:
 	if_status2 AI_TARGET, STATUS2_CONFUSION, Score_Minus5
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	get_ability AI_TARGET
 	if_equal ABILITY_OWN_TEMPO, Score_Minus10
 	if_side_affecting AI_TARGET, SIDE_STATUS_SAFEGUARD, Score_Minus10
@@ -396,6 +406,7 @@ AI_CBM_Reflect:
 
 AI_CBM_Paralyze:
 	if_type_effectiveness AI_EFFECTIVENESS_x0, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	get_ability AI_TARGET
 	if_equal ABILITY_LIMBER, Score_Minus10
 	if_status AI_TARGET, STATUS1_ANY, Score_Minus10
@@ -409,6 +420,7 @@ AI_CBM_Substitute:
 
 AI_CBM_LeechSeed:
 	if_status3 AI_TARGET, STATUS3_LEECHSEED, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	get_target_type1
 	if_equal TYPE_GRASS, Score_Minus10
 	get_target_type2
@@ -429,11 +441,31 @@ AI_CBM_DamageDuringSleep:
 
 AI_CBM_CantEscape:
 	if_status2 AI_TARGET, STATUS2_ESCAPE_PREVENTION, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	end
 
 AI_CBM_Curse:
+	if_type AI_USER, TYPE_GHOST, AI_CBM_GhostCurse
 	if_stat_level_equal AI_USER, STAT_ATK, MAX_STAT_STAGE, Score_Minus10
 	if_stat_level_equal AI_USER, STAT_DEF, MAX_STAT_STAGE, Score_Minus8
+	end
+
+AI_CBM_GhostCurse:
+	if_status2 AI_TARGET, STATUS2_CURSED, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
+	end
+
+AI_CBM_Yawn:
+	if_status3 AI_TARGET, STATUS3_YAWN, Score_Minus10
+	goto AI_CBM_Sleep
+
+AI_CBM_LockOn:
+	if_status3 AI_TARGET, STATUS3_ALWAYS_HITS, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
+	end
+
+AI_CBM_Taunt:
+	if_target_taunted Score_Minus10
 	end
 
 AI_CBM_Spikes:
@@ -480,6 +512,7 @@ AI_CBM_Safeguard:
 	end
 
 AI_CBM_Memento:
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	if_stat_level_equal AI_TARGET, STAT_ATK, MIN_STAT_STAGE, Score_Minus10
 	if_stat_level_equal AI_TARGET, STAT_SPATK, MIN_STAT_STAGE, Score_Minus8
 AI_CBM_BatonPass:
@@ -533,15 +566,17 @@ AI_CBM_WillOWisp:
 	if_equal ABILITY_WATER_VEIL, Score_Minus10
 	if_status AI_TARGET, STATUS1_ANY, Score_Minus10
 	if_type_effectiveness AI_EFFECTIVENESS_x0, Score_Minus10
-	if_type_effectiveness AI_EFFECTIVENESS_x0_5, Score_Minus10
-	if_type_effectiveness AI_EFFECTIVENESS_x0_25, Score_Minus10
+	if_type AI_TARGET, TYPE_FIRE, Score_Minus10
 	if_side_affecting AI_TARGET, SIDE_STATUS_SAFEGUARD, Score_Minus10
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 	end
 
 AI_CBM_HelpingHand:
 	if_not_double_battle Score_Minus10
 	end
 
+AI_CBM_Trick:
+	if_status2 AI_TARGET, STATUS2_SUBSTITUTE, Score_Minus10
 AI_CBM_TrickAndKnockOff:
 	get_ability AI_TARGET
 	if_equal ABILITY_STICKY_HOLD, Score_Minus10
@@ -569,6 +604,7 @@ AI_CBM_MudSport:
 	end
 
 AI_CBM_Tickle:
+	if_side_affecting AI_TARGET, SIDE_STATUS_MIST, Score_Minus10
 	if_stat_level_equal AI_TARGET, STAT_ATK, MIN_STAT_STAGE, Score_Minus10
 	if_stat_level_equal AI_TARGET, STAT_DEF, MIN_STAT_STAGE, Score_Minus8
 	end
@@ -776,14 +812,36 @@ AI_CheckViability:
 	end
 
 AI_CV_Sleep:
-	if_has_move_with_effect AI_TARGET, EFFECT_DREAM_EATER, AI_CV_SleepEncourageSlpDamage
-	if_has_move_with_effect AI_TARGET, EFFECT_NIGHTMARE, AI_CV_SleepEncourageSlpDamage
-	goto AI_CV_Sleep_End
+	@ Not worth it on something that has been seen to fight in its sleep
+	if_has_move_with_effect AI_TARGET, EFFECT_SLEEP_TALK, Score_Minus3
+	if_has_move_with_effect AI_TARGET, EFFECT_SNORE, Score_Minus3
+	if_has_move_with_effect AI_USER, EFFECT_DREAM_EATER, AI_CV_SleepEncourageSlpDamage
+	if_has_move_with_effect AI_USER, EFFECT_NIGHTMARE, AI_CV_SleepEncourageSlpDamage
+	goto AI_CV_Sleep2
 
 AI_CV_SleepEncourageSlpDamage:
-	if_random_less_than 128, AI_CV_Sleep_End
+	if_random_less_than 128, AI_CV_Sleep2
+	score +1
+@ Putting the target out of action is worth more than a hit that doesn't bring it down
+AI_CV_Sleep2:
+	if_random_less_than 77, AI_CV_Sleep_End
 	score +1
 AI_CV_Sleep_End:
+	end
+
+@ Called by the moves that raise the user's stats. Setting up is for when there is time to: not
+@ when the target is about to bring the user down (see get_hits_for_target_to_faint_user).
+AI_CV_CheckSetUpThreat:
+	get_hits_for_target_to_faint_user
+	if_equal 1, AI_CV_CheckSetUpThreat_ScoreDown3
+	if_not_equal 2, AI_CV_CheckSetUpThreat_End
+	if_user_faster AI_CV_CheckSetUpThreat_End
+	score -2
+AI_CV_CheckSetUpThreat_End:
+	end
+
+AI_CV_CheckSetUpThreat_ScoreDown3:
+	score -3
 	end
 
 AI_CV_Absorb:
@@ -894,6 +952,7 @@ AI_CV_MirrorMove_EncouragedMovesToMirror:
 	.2byte -1
 
 AI_CV_AttackUp:
+	call AI_CV_CheckSetUpThreat
 	if_stat_level_less_than AI_USER, STAT_ATK, 9, AI_CV_AttackUp2
 	if_random_less_than 100, AI_CV_AttackUp3
 	score -1
@@ -913,6 +972,7 @@ AI_CV_AttackUp_End:
 	end
 
 AI_CV_DefenseUp:
+	call AI_CV_CheckSetUpThreat
 	if_stat_level_less_than AI_USER, STAT_DEF, 9, AI_CV_DefenseUp2
 	if_random_less_than 100, AI_CV_DefenseUp3
 	score -1
@@ -954,6 +1014,7 @@ AI_CV_DefenseUp_PhysicalTypes:
 	.byte -1
 
 AI_CV_SpeedUp:
+	call AI_CV_CheckSetUpThreat
 	if_target_faster AI_CV_SpeedUp2
 	score -3
 	goto AI_CV_SpeedUp_End
@@ -965,6 +1026,7 @@ AI_CV_SpeedUp_End:
 	end
 
 AI_CV_SpAtkUp:
+	call AI_CV_CheckSetUpThreat
 	if_stat_level_less_than AI_USER, STAT_SPATK, 9, AI_CV_SpAtkUp2
 	if_random_less_than 100, AI_CV_SpAtkUp3
 	score -1
@@ -984,6 +1046,7 @@ AI_CV_SpAtkUp_End:
 	end
 
 AI_CV_SpDefUp:
+	call AI_CV_CheckSetUpThreat
 	if_stat_level_less_than AI_USER, STAT_SPDEF, 9, AI_CV_SpDefUp2
 	if_random_less_than 100, AI_CV_SpDefUp3
 	score -1
@@ -1025,6 +1088,7 @@ AI_CV_SpDefUp_PhysicalTypes:
 	.byte -1
 
 AI_CV_AccuracyUp:
+	call AI_CV_CheckSetUpThreat
 	if_stat_level_less_than AI_USER, STAT_ACC, 9, AI_CV_AccuracyUp2
 	if_random_less_than 50, AI_CV_AccuracyUp2
 	score -2
@@ -1035,6 +1099,7 @@ AI_CV_AccuracyUp_End:
 	end
 
 AI_CV_EvasionUp:
+	call AI_CV_CheckSetUpThreat
 	if_hp_less_than AI_USER, 90, AI_CV_EvasionUp2
 	if_random_less_than 100, AI_CV_EvasionUp2
 	score +3
@@ -1323,10 +1388,9 @@ AI_CV_HealWeather_ScoreDown2:
 	score -2
 AI_CV_Heal:
 	if_hp_equal AI_USER, 100, AI_CV_Heal3
+	@ Healing half its HP gets it nowhere if the target takes as much off again
+	if_target_damage_at_least 50, AI_CV_Heal3
 	if_target_faster AI_CV_Heal4
-	score -8
-	goto AI_CV_Heal_End
-
 AI_CV_Heal2:
 	if_hp_less_than AI_USER, 50, AI_CV_Heal5
 	if_hp_more_than AI_USER, 80, AI_CV_Heal3
@@ -1336,6 +1400,9 @@ AI_CV_Heal3:
 	goto AI_CV_Heal_End
 
 AI_CV_Heal4:
+	@ The slower mon doesn't get to heal if it's about to faint
+	get_hits_for_target_to_faint_user
+	if_equal 1, AI_CV_Heal3
 	if_hp_less_than AI_USER, 70, AI_CV_Heal5
 	if_random_less_than 30, AI_CV_Heal5
 	score -3
@@ -2075,6 +2142,7 @@ AI_CV_SunnyDay_End:
 	end
 
 AI_CV_BellyDrum:
+	call AI_CV_CheckSetUpThreat
 	if_hp_less_than AI_USER, 90, AI_CV_BellyDrum_ScoreDown2
 	goto AI_CV_BellyDrum_End
 
@@ -2601,6 +2669,7 @@ AI_CV_WaterSport_End:
 	end
 
 AI_CV_DragonDance:
+	call AI_CV_CheckSetUpThreat
 	if_target_faster AI_CV_DragonDance2
 	if_hp_more_than AI_USER, 50, AI_CV_DragonDance_End
 	if_random_less_than 70, AI_CV_DragonDance_End
@@ -2613,25 +2682,59 @@ AI_CV_DragonDance2:
 AI_CV_DragonDance_End:
 	end
 
+@ Among its attacks the AI goes for the one get_how_powerful_move_is picks out, and for a KO over
+@ anything else. An attack that isn't the pick but would still KO keeps most of the bonus, so an
+@ unreliable KO is passed over only when there is a better one.
 AI_TryToFaint:
 	if_target_is_ally AI_Ret
-	if_can_faint AI_TryToFaint_TryToEncourageQuickAttack
+	if_can_faint AI_TryToFaint_CanFaint
 	get_how_powerful_move_is
-	if_equal MOVE_NOT_MOST_POWERFUL, Score_Minus1
+	if_equal MOVE_NOT_MOST_POWERFUL, AI_TryToFaint_NotBest
+	if_equal MOVE_POWER_OTHER, AI_TryToFaint_End
 	if_type_effectiveness AI_EFFECTIVENESS_x4, AI_TryToFaint_DoubleSuperEffective
-	end
+	goto AI_TryToFaint_LastChance
 
 AI_TryToFaint_DoubleSuperEffective:
-	if_random_less_than 80, AI_TryToFaint_End
+	if_random_less_than 80, AI_TryToFaint_LastChance
 	score +2
+	goto AI_TryToFaint_LastChance
+
+AI_TryToFaint_NotBest:
+	score -1
+@ About to faint to a faster foe: a move that goes first is the only way left to do damage
+AI_TryToFaint_LastChance:
+	if_effect EFFECT_QUICK_ATTACK, AI_TryToFaint_LastChance2
+	if_effect EFFECT_FAKE_OUT, AI_TryToFaint_LastChance2
 	end
 
-AI_TryToFaint_TryToEncourageQuickAttack:
-	if_effect EFFECT_EXPLOSION, AI_TryToFaint_End
-	if_not_effect EFFECT_QUICK_ATTACK, AI_TryToFaint_ScoreUp4
+AI_TryToFaint_LastChance2:
+	if_user_faster AI_TryToFaint_End
+	get_hits_for_target_to_faint_user
+	if_not_equal 1, AI_TryToFaint_End
 	score +2
-AI_TryToFaint_ScoreUp4:
+	if_double_battle AI_TryToFaint_End
+	if_random_less_than 128, AI_TryToFaint_End
 	score +4
+	end
+
+AI_TryToFaint_CanFaint:
+	if_effect EFFECT_EXPLOSION, AI_TryToFaint_End
+	get_how_powerful_move_is
+	if_not_equal MOVE_NOT_MOST_POWERFUL, AI_TryToFaint_CanFaint2
+	score -1
+AI_TryToFaint_CanFaint2:
+	if_effect EFFECT_QUICK_ATTACK, AI_TryToFaint_FastKill
+	if_effect EFFECT_FAKE_OUT, AI_TryToFaint_FastKill
+	if_effect EFFECT_VITAL_THROW, AI_TryToFaint_SlowKill
+	if_effect EFFECT_FOCUS_PUNCH, AI_TryToFaint_SlowKill
+	if_effect EFFECT_REVENGE, AI_TryToFaint_SlowKill
+	if_user_faster AI_TryToFaint_FastKill
+AI_TryToFaint_SlowKill:
+	score +4
+	end
+
+AI_TryToFaint_FastKill:
+	score +6
 AI_TryToFaint_End:
 	end
 

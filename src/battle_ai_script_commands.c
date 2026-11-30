@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_ai_script_commands.h"
+#include "battle_ai_util.h"
 #include "battle_factory.h"
 #include "battle_setup.h"
 #include "data.h"
@@ -13,6 +14,7 @@
 #include "constants/abilities.h"
 #include "constants/battle_ai.h"
 #include "constants/battle_move_effects.h"
+#include "constants/hold_effects.h"
 #include "constants/items.h"
 #include "constants/moves.h"
 
@@ -23,6 +25,10 @@
 
 #define AI_THINKING_STRUCT ((struct AI_ThinkingStruct *)(gBattleResources->ai))
 #define BATTLE_HISTORY ((struct BattleHistory *)(gBattleResources->battleHistory))
+
+// A move scored this low or lower isn't worth using: everything in AI_CheckBadMove that says a
+// move will fail takes at least this much off
+#define AI_BAD_MOVE_SCORE 95
 
 // AI states
 enum
@@ -49,6 +55,7 @@ static void RecordLastUsedMoveByTarget(void);
 static void BattleAI_DoAIProcessing(void);
 static void AIStackPushVar(const u8 *);
 static bool8 AIStackPop(void);
+static u8 BattleAI_GetWantedBattler(u8 wantedBattler);
 
 static void Cmd_if_random_less_than(void);
 static void Cmd_if_random_greater_than(void);
@@ -92,15 +99,15 @@ static void Cmd_if_equal_(void);
 static void Cmd_if_not_equal_(void);
 static void Cmd_if_user_goes(void);
 static void Cmd_if_user_doesnt_go(void);
-static void Cmd_nop_2A(void);
-static void Cmd_nop_2B(void);
+static void Cmd_get_hits_for_target_to_faint_user(void);
+static void Cmd_if_target_out_of_reach(void);
 static void Cmd_count_usable_party_mons(void);
 static void Cmd_get_considered_move(void);
 static void Cmd_get_considered_move_effect(void);
 static void Cmd_get_ability(void);
 static void Cmd_get_highest_type_effectiveness(void);
 static void Cmd_if_type_effectiveness(void);
-static void Cmd_nop_32(void);
+static void Cmd_if_target_damage_at_least(void);
 static void Cmd_nop_33(void);
 static void Cmd_if_status_in_party(void);
 static void Cmd_if_status_not_in_party(void);
@@ -201,15 +208,15 @@ static const BattleAICmdFunc sBattleAICmdTable[] =
     Cmd_if_not_equal_,                              // 0x27
     Cmd_if_user_goes,                               // 0x28
     Cmd_if_user_doesnt_go,                          // 0x29
-    Cmd_nop_2A,                                     // 0x2A
-    Cmd_nop_2B,                                     // 0x2B
+    Cmd_get_hits_for_target_to_faint_user,          // 0x2A
+    Cmd_if_target_out_of_reach,                     // 0x2B
     Cmd_count_usable_party_mons,                    // 0x2C
     Cmd_get_considered_move,                        // 0x2D
     Cmd_get_considered_move_effect,                 // 0x2E
     Cmd_get_ability,                                // 0x2F
     Cmd_get_highest_type_effectiveness,             // 0x30
     Cmd_if_type_effectiveness,                      // 0x31
-    Cmd_nop_32,                                     // 0x32
+    Cmd_if_target_damage_at_least,                  // 0x32
     Cmd_nop_33,                                     // 0x33
     Cmd_if_status_in_party,                         // 0x34
     Cmd_if_status_not_in_party,                     // 0x35
@@ -260,25 +267,26 @@ static const BattleAICmdFunc sBattleAICmdTable[] =
     Cmd_if_holds_item,                              // 0x62
 };
 
-// For the purposes of determining the most powerful move in a moveset, these
-// moves are treated the same as having a power of 0 or 1
-#define IGNORED_MOVES_END 0xFFFF
-static const u16 sIgnoredPowerfulMoveEffects[] =
+// Moves that do damage but aren't lined up against the mon's other attacks by
+// get_how_powerful_move_is: what they do can't be worked out ahead, or using them is a decision
+// AI_CheckViability makes on other grounds.
+static bool32 IsMoveCompared(u16 move)
 {
-    EFFECT_EXPLOSION,
-    EFFECT_DREAM_EATER,
-    EFFECT_RAZOR_WIND,
-    EFFECT_SKY_ATTACK,
-    EFFECT_RECHARGE,
-    EFFECT_SKULL_BASH,
-    EFFECT_SOLAR_BEAM,
-    EFFECT_SPIT_UP,
-    EFFECT_FOCUS_PUNCH,
-    EFFECT_SUPERPOWER,
-    EFFECT_ERUPTION,
-    EFFECT_OVERHEAT,
-    IGNORED_MOVES_END
-};
+    if (gBattleMoves[move].power == 0)
+        return FALSE;
+
+    switch (gBattleMoves[move].effect)
+    {
+    case EFFECT_OHKO:
+    case EFFECT_COUNTER:
+    case EFFECT_MIRROR_COAT:
+    case EFFECT_BIDE:
+    case EFFECT_EXPLOSION:
+    case EFFECT_FOCUS_PUNCH:
+        return FALSE;
+    }
+    return TRUE;
+}
 
 void BattleAI_HandleItemUseBeforeAISetup(u8 defaultScoreMoves)
 {
@@ -314,6 +322,7 @@ void BattleAI_SetupAIData(u8 defaultScoreMoves)
     s32 i;
     u8 *data = (u8 *)AI_THINKING_STRUCT;
     u8 moveLimitations;
+    u8 excludedMoves = ~defaultScoreMoves & ALL_MOVES_MASK;
 
     // Clear AI data.
     for (i = 0; i < sizeof(struct AI_ThinkingStruct); i++)
@@ -331,6 +340,7 @@ void BattleAI_SetupAIData(u8 defaultScoreMoves)
     }
 
     moveLimitations = CheckMoveLimitations(gActiveBattler, 0, MOVE_LIMITATIONS_ALL);
+    AI_THINKING_STRUCT->unusableMoves = moveLimitations | excludedMoves;
 
     // Ignore moves that aren't possible to use.
     for (i = 0; i < MAX_MON_MOVES; i++)
@@ -387,6 +397,7 @@ void BattleAI_SetupAIData(u8 defaultScoreMoves)
 u8 BattleAI_ChooseMoveOrAction(void)
 {
     u16 savedCurrentMove = gCurrentMove;
+    u8 savedLastUsedAbility = gLastUsedAbility;
     u8 ret;
 
     if (!(gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
@@ -395,6 +406,7 @@ u8 BattleAI_ChooseMoveOrAction(void)
         ret = ChooseMoveOrAction_Doubles();
 
     gCurrentMove = savedCurrentMove;
+    gLastUsedAbility = savedLastUsedAbility;
     return ret;
 }
 
@@ -620,21 +632,52 @@ static void BattleAI_DoAIProcessing(void)
     }
 }
 
-static void RecordLastUsedMoveByTarget(void)
+static struct AiPartyMon *GetAiPartyMon(u8 battler)
+{
+    return &BATTLE_HISTORY->partyMons[GetBattlerSide(battler)][gBattlerPartyIndexes[battler]];
+}
+
+static void AddKnownMove(u16 *moves, u16 move)
 {
     s32 i;
 
     for (i = 0; i < MAX_MON_MOVES; i++)
     {
-        if (BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] == gLastMoves[gBattlerTarget])
+        if (moves[i] == move)
             break;
 
-        if (BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] == MOVE_NONE)
+        if (moves[i] == MOVE_NONE)
         {
-            BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] = gLastMoves[gBattlerTarget];
+            moves[i] = move;
             break;
         }
     }
+}
+
+// Notes that a battler has shown one of its moves, for as long as the battle lasts.
+void RecordKnownMove(u8 battler, u16 move)
+{
+    s32 i;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (gBattleMons[battler].moves[i] == move)
+            break;
+    }
+    // Not a move of its own: one called by Metronome, Mirror Move and the like
+    if (move == MOVE_NONE || i == MAX_MON_MOVES)
+        return;
+
+    AddKnownMove(BATTLE_HISTORY->usedMoves[battler].moves, move);
+    // A move it only has until it leaves (Mimic, Transform) isn't kept past that
+    if (!(gBattleMons[battler].status2 & STATUS2_TRANSFORMED)
+     && !(gDisableStructs[battler].mimickedMoves & gBitTable[i]))
+        AddKnownMove(GetAiPartyMon(battler)->moves, move);
+}
+
+static void RecordLastUsedMoveByTarget(void)
+{
+    RecordKnownMove(gBattlerTarget, gLastMoves[gBattlerTarget]);
 }
 
 void ClearBattlerMoveHistory(u8 battler)
@@ -647,7 +690,13 @@ void ClearBattlerMoveHistory(u8 battler)
 
 void RecordAbilityBattle(u8 battler, u8 abilityId)
 {
+    u16 species = gBattleMons[battler].species;
+
     BATTLE_HISTORY->abilities[battler] = abilityId;
+    // An ability it got from Trace, Skill Swap or Role Play is gone when it comes back
+    if (!(gBattleMons[battler].status2 & STATUS2_TRANSFORMED)
+     && (abilityId == gSpeciesInfo[species].abilities[0] || abilityId == gSpeciesInfo[species].abilities[1]))
+        GetAiPartyMon(battler)->ability = abilityId;
 }
 
 void ClearBattlerAbilityHistory(u8 battler)
@@ -658,11 +707,288 @@ void ClearBattlerAbilityHistory(u8 battler)
 void RecordItemEffectBattle(u8 battler, u8 itemEffect)
 {
     BATTLE_HISTORY->itemEffects[battler] = itemEffect;
+    GetAiPartyMon(battler)->itemEffect = itemEffect;
 }
 
 void ClearBattlerItemEffectHistory(u8 battler)
 {
     BATTLE_HISTORY->itemEffects[battler] = 0;
+}
+
+// Brings back what was seen of the mon a battler has just become, the last time it was out.
+void RestoreBattlerHistory(u8 battler)
+{
+    struct AiPartyMon *mon = GetAiPartyMon(battler);
+    s32 i;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+        BATTLE_HISTORY->usedMoves[battler].moves[i] = mon->moves[i];
+    BATTLE_HISTORY->abilities[battler] = mon->ability;
+    BATTLE_HISTORY->itemEffects[battler] = mon->itemEffect;
+    BATTLE_HISTORY->justSwitchedIn |= gBitTable[battler];
+}
+
+// Runs the trainer's scripts on the AI mon's moves against the current target, without choosing.
+static void ScoreMovesAgainstTarget(void)
+{
+    u32 scriptsToRun = AI_THINKING_STRUCT->aiFlags;
+
+    AI_THINKING_STRUCT->aiLogicId = 0;
+    AI_THINKING_STRUCT->movesetIndex = 0;
+    while (scriptsToRun != 0)
+    {
+        if (scriptsToRun & 1)
+        {
+            AI_THINKING_STRUCT->aiState = AIState_SettingUp;
+            BattleAI_DoAIProcessing();
+        }
+        scriptsToRun >>= 1;
+        AI_THINKING_STRUCT->aiLogicId++;
+        AI_THINKING_STRUCT->movesetIndex = 0;
+    }
+}
+
+// Whether the mon about to act (gActiveBattler) has no move that does anything: going by
+// AI_CheckBadMove they all fail or have no effect on either foe, or they can't be picked. Asked
+// before a move is chosen, to see if it would do better to switch.
+bool32 BattleAI_AreAllMovesBad(void)
+{
+    u16 savedCurrentMove = gCurrentMove;
+    u8 savedTarget = gBattlerTarget;
+    bool32 anyTarget = FALSE, allBad = TRUE;
+    s32 i, j;
+
+    for (i = 0; i < gBattlersCount && allBad; i++)
+    {
+        if (GetBattlerSide(i) == GetBattlerSide(gActiveBattler) || gBattleMons[i].hp == 0
+         || (gAbsentBattlerFlags & gBitTable[i]))
+            continue;
+
+        // Missing something that has flown up or dug in costs a turn, it doesn't make the moves bad
+        if (gStatuses3[i] & STATUS3_SEMI_INVULNERABLE)
+            break;
+
+        anyTarget = TRUE;
+        BattleAI_SetupAIData(ALL_MOVES_MASK);
+        AI_THINKING_STRUCT->aiFlags = AI_SCRIPT_CHECK_BAD_MOVE;
+        gBattlerTarget = i;
+        ScoreMovesAgainstTarget();
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            if (gBattleMons[sBattler_AI].moves[j] != MOVE_NONE && AI_THINKING_STRUCT->score[j] > AI_BAD_MOVE_SCORE)
+                allBad = FALSE;
+        }
+    }
+
+    gCurrentMove = savedCurrentMove;
+    gBattlerTarget = savedTarget;
+    return anyTarget && allBad && i == gBattlersCount;
+}
+
+static bool32 IsTargetAlly(void)
+{
+    return (sBattler_AI & BIT_SIDE) == (gBattlerTarget & BIT_SIDE);
+}
+
+static u32 GetMoveAccuracy(u16 move)
+{
+    u32 accuracy = gBattleMoves[move].accuracy;
+
+    if (accuracy == 0 || gBattleMoves[move].effect == EFFECT_ALWAYS_HIT || gBattleMoves[move].effect == EFFECT_VITAL_THROW)
+        return 100;
+
+    if (gBattleMoves[move].effect == EFFECT_THUNDER && WEATHER_HAS_EFFECT)
+    {
+        if (gBattleWeather & B_WEATHER_RAIN)
+            return 100;
+        if (gBattleWeather & B_WEATHER_SUN)
+            accuracy = 50;
+    }
+    if (gBattleMons[sBattler_AI].ability == ABILITY_COMPOUND_EYES)
+        accuracy = accuracy * 130 / 100;
+    return min(accuracy, 100);
+}
+
+// Ranks an attack among others that would take as long to bring the target down, the higher the
+// better: first one that gets the KO in before the target moves, then one that doesn't take two
+// turns, one that doesn't cost the user its life, a sure KO, accuracy and last what else it does.
+static u32 GetMoveRank(u32 moveIndex, u32 turnsToKO, u32 targetHp)
+{
+    struct BattlePokemon *user = &gBattleMons[sBattler_AI];
+    u16 move = user->moves[moveIndex];
+    s32 damage = AI_THINKING_STRUCT->moveDamages[moveIndex];
+    bool32 faintsUser = FALSE;
+    u32 extras = 8;
+    u32 rank = 0;
+
+    switch (gBattleMoves[move].effect)
+    {
+    case EFFECT_DOUBLE_EDGE:
+    case EFFECT_RECOIL:
+        if (user->ability != ABILITY_ROCK_HEAD)
+        {
+            u32 divisor = (gBattleMoves[move].effect == EFFECT_DOUBLE_EDGE) ? 3 : 4;
+
+            extras -= 2;
+            if (min(damage, targetHp) / divisor >= user->hp)
+                faintsUser = TRUE;
+        }
+        break;
+    case EFFECT_RECOIL_IF_MISS:
+    case EFFECT_RAMPAGE:
+    case EFFECT_UPROAR:
+    case EFFECT_ROLLOUT:
+        extras -= 1;
+        break;
+    case EFFECT_SUPERPOWER:
+    case EFFECT_OVERHEAT:
+        if (turnsToKO > 1)
+            extras -= 3;
+        break;
+    case EFFECT_ABSORB:
+        if (AI_THINKING_STRUCT->target.ability == ABILITY_LIQUID_OOZE)
+            extras -= 3;
+        else
+            extras += 2;
+        break;
+    case EFFECT_HIGH_CRITICAL:
+    case EFFECT_BLAZE_KICK:
+    case EFFECT_POISON_TAIL:
+    case EFFECT_KNOCK_OFF:
+        extras += 1;
+        break;
+    }
+    if (gBattleMoves[move].secondaryEffectChance != 0 && AI_THINKING_STRUCT->target.ability != ABILITY_SHIELD_DUST)
+        extras += (gBattleMoves[move].secondaryEffectChance >= 30) ? 2 : 1;
+
+    if (turnsToKO == 1)
+    {
+        if (AI_IsFaster(user, sBattler_AI, move, &gBattleMons[gBattlerTarget], gBattlerTarget, MOVE_NONE))
+            rank |= 1 << 22;
+        if (damage * 85 / 100 >= targetHp)
+            rank |= 1 << 19;
+    }
+    if (gBattleMoves[move].effect != EFFECT_RECHARGE && gBattleMoves[move].effect != EFFECT_SEMI_INVULNERABLE
+     && !AI_IsChargingMove(move))
+        rank |= 1 << 21;
+    if (!faintsUser)
+        rank |= 1 << 20;
+
+    return rank | (GetMoveAccuracy(move) << 8) | extras;
+}
+
+// Works out what each of the AI mon's attacks does to the target and which of them is the one to
+// use for damage. That is the attack that brings the target down in the fewest turns, counting
+// the turns spent charging or recharging; attacks level on that are told apart by GetMoveRank.
+static void CalcMoveDamages(void)
+{
+    struct AI_ThinkingStruct *ai = AI_THINKING_STRUCT;
+    u16 turnsToKO[MAX_MON_MOVES];
+    u32 targetHp = gBattleMons[gBattlerTarget].hp;
+    u32 fewestTurns = 0xFFFF, bestRank = 0;
+    s32 i;
+
+    if (ai->damagesReady && ai->damagesTarget == gBattlerTarget)
+        return;
+
+    ai->damagesReady = TRUE;
+    ai->damagesTarget = gBattlerTarget;
+    ai->targetDamageReady = FALSE;
+    ai->bestMoves = 0;
+    if (IsTargetAlly())
+        ai->target = gBattleMons[gBattlerTarget];
+    else
+        AI_GetMonAsSeenByFoe(gBattlerTarget, &ai->target);
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        u16 move = gBattleMons[sBattler_AI].moves[i];
+
+        turnsToKO[i] = 0;
+        ai->moveDamages[i] = AI_CalcDamage(&gBattleMons[sBattler_AI], &ai->target, move, sBattler_AI, gBattlerTarget);
+        if (ai->moveDamages[i] == 0 || !IsMoveCompared(move) || (ai->unusableMoves & gBitTable[i]))
+            continue;
+
+        turnsToKO[i] = min(AI_GetTurnsToKO(move, max(1, ai->moveDamages[i] * ai->simulatedRNG[i] / 100), targetHp), 0xFFFE);
+        if (turnsToKO[i] < fewestTurns)
+            fewestTurns = turnsToKO[i];
+    }
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        u32 rank;
+
+        if (turnsToKO[i] != fewestTurns)
+            continue;
+
+        rank = GetMoveRank(i, fewestTurns, targetHp);
+        if (rank > bestRank)
+        {
+            bestRank = rank;
+            ai->bestMoves = 0;
+        }
+        if (rank == bestRank)
+            ai->bestMoves |= gBitTable[i];
+    }
+}
+
+// The damage the AI expects of the move being considered, 0 if it isn't an attack or can't hurt
+static s32 GetConsideredMoveDamage(void)
+{
+    u32 moveIndex = AI_THINKING_STRUCT->movesetIndex;
+    s32 damage;
+
+    CalcMoveDamages();
+    damage = AI_THINKING_STRUCT->moveDamages[moveIndex];
+    if (damage != 0)
+        damage = max(1, damage * AI_THINKING_STRUCT->simulatedRNG[moveIndex] / 100);
+    return damage;
+}
+
+// The most the AI expects the target to do to the AI mon with one attack, going by what it has
+// seen of it (see AI_CalcBestDamageFromFoe)
+static s32 GetDamageFromTarget(void)
+{
+    struct AI_ThinkingStruct *ai = AI_THINKING_STRUCT;
+
+    CalcMoveDamages();
+    if (!ai->targetDamageReady)
+    {
+        u16 bestMove;
+
+        ai->targetDamageReady = TRUE;
+        ai->targetDamage = 0;
+        if (!IsTargetAlly())
+            ai->targetDamage = AI_CalcBestDamageFromFoe(&ai->target, gBattlerTarget, &gBattleMons[sBattler_AI], sBattler_AI, &bestMove)
+                             * AI_DAMAGE_ROLL / 100;
+    }
+    return ai->targetDamage;
+}
+
+// The moves the AI knows a battler to have: everything for its own side, what it has seen for the other
+static bool32 DoesBattlerHaveMove(u8 wantedBattler, u16 wantedMove, s32 wantedEffect)
+{
+    u8 battler = BattleAI_GetWantedBattler(wantedBattler);
+    const u16 *moves;
+    s32 i;
+
+    if ((wantedBattler == AI_USER_PARTNER || wantedBattler == AI_TARGET_PARTNER)
+     && (!(gBattleTypeFlags & BATTLE_TYPE_DOUBLE) || gBattleMons[battler].hp == 0 || (gAbsentBattlerFlags & gBitTable[battler])))
+        return FALSE;
+
+    if ((battler & BIT_SIDE) == (sBattler_AI & BIT_SIDE))
+        moves = gBattleMons[battler].moves;
+    else
+        moves = BATTLE_HISTORY->usedMoves[battler].moves;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (moves[i] == MOVE_NONE)
+            continue;
+        if (wantedEffect < 0 ? (moves[i] == wantedMove) : (gBattleMoves[moves[i]].effect == wantedEffect))
+            return TRUE;
+    }
+    return FALSE;
 }
 
 static void Cmd_if_random_less_than(void)
@@ -1136,7 +1462,7 @@ static void Cmd_get_type(void)
         AI_THINKING_STRUCT->funcResult = gBattleMons[gBattlerTarget].types[1];
         break;
     case AI_TYPE_MOVE: // type of move being pointed to
-        AI_THINKING_STRUCT->funcResult = gBattleMoves[AI_THINKING_STRUCT->moveConsidered].type;
+        AI_THINKING_STRUCT->funcResult = AI_GetMoveType(&gBattleMons[sBattler_AI], AI_THINKING_STRUCT->moveConsidered);
         break;
     }
     gAIScriptPtr += 2;
@@ -1178,67 +1504,17 @@ static void Cmd_get_considered_move_power(void)
 
 static void Cmd_get_how_powerful_move_is(void)
 {
-    s32 i, checkedMove;
-    s32 moveDmgs[MAX_MON_MOVES];
-
-    for (i = 0; sIgnoredPowerfulMoveEffects[i] != IGNORED_MOVES_END; i++)
+    if (!IsMoveCompared(AI_THINKING_STRUCT->moveConsidered))
     {
-        if (gBattleMoves[AI_THINKING_STRUCT->moveConsidered].effect == sIgnoredPowerfulMoveEffects[i])
-            break;
-    }
-
-    if (gBattleMoves[AI_THINKING_STRUCT->moveConsidered].power > 1
-        && sIgnoredPowerfulMoveEffects[i] == IGNORED_MOVES_END)
-    {
-        gDynamicBasePower = 0;
-        *(&gBattleStruct->dynamicMoveType) = 0;
-        gBattleScripting.dmgMultiplier = 1;
-        gMoveResultFlags = 0;
-        gCritMultiplier = 1;
-
-        // Considered move has power and is not in sIgnoredPowerfulMoveEffects
-        // Check all other moves and calculate their power
-        for (checkedMove = 0; checkedMove < MAX_MON_MOVES; checkedMove++)
-        {
-            for (i = 0; sIgnoredPowerfulMoveEffects[i] != IGNORED_MOVES_END; i++)
-            {
-                if (gBattleMoves[gBattleMons[sBattler_AI].moves[checkedMove]].effect == sIgnoredPowerfulMoveEffects[i])
-                    break;
-            }
-
-            if (gBattleMons[sBattler_AI].moves[checkedMove] != MOVE_NONE
-                && sIgnoredPowerfulMoveEffects[i] == IGNORED_MOVES_END
-                && gBattleMoves[gBattleMons[sBattler_AI].moves[checkedMove]].power > 1)
-            {
-                gCurrentMove = gBattleMons[sBattler_AI].moves[checkedMove];
-                AI_CalcDmg(sBattler_AI, gBattlerTarget);
-                TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
-                moveDmgs[checkedMove] = gBattleMoveDamage * AI_THINKING_STRUCT->simulatedRNG[checkedMove] / 100;
-                if (moveDmgs[checkedMove] == 0)
-                    moveDmgs[checkedMove] = 1;
-            }
-            else
-            {
-                moveDmgs[checkedMove] = 0;
-            }
-        }
-
-        // Is the considered move the most powerful move available?
-        for (checkedMove = 0; checkedMove < MAX_MON_MOVES; checkedMove++)
-        {
-            if (moveDmgs[checkedMove] > moveDmgs[AI_THINKING_STRUCT->movesetIndex])
-                break;
-        }
-
-        if (checkedMove == MAX_MON_MOVES)
-            AI_THINKING_STRUCT->funcResult = MOVE_MOST_POWERFUL;
-        else
-            AI_THINKING_STRUCT->funcResult = MOVE_NOT_MOST_POWERFUL;
+        AI_THINKING_STRUCT->funcResult = MOVE_POWER_OTHER;
     }
     else
     {
-        // Move has a power of 0/1, or is in the group sIgnoredPowerfulMoveEffects
-        AI_THINKING_STRUCT->funcResult = MOVE_POWER_OTHER;
+        CalcMoveDamages();
+        if (AI_THINKING_STRUCT->bestMoves & gBitTable[AI_THINKING_STRUCT->movesetIndex])
+            AI_THINKING_STRUCT->funcResult = MOVE_MOST_POWERFUL;
+        else
+            AI_THINKING_STRUCT->funcResult = MOVE_NOT_MOST_POWERFUL;
     }
 
     gAIScriptPtr++;
@@ -1286,12 +1562,51 @@ static void Cmd_if_user_doesnt_go(void)
         gAIScriptPtr += 6;
 }
 
-static void Cmd_nop_2A(void)
+static void Cmd_get_hits_for_target_to_faint_user(void)
 {
+    AI_THINKING_STRUCT->funcResult = AI_GetHitsToKO(GetDamageFromTarget(), gBattleMons[sBattler_AI].hp);
+    gAIScriptPtr += 1;
 }
 
-static void Cmd_nop_2B(void)
+// Jumps if the move would miss because the target has flown up, dug in or dived and the AI mon
+// would move before it comes back.
+static void Cmd_if_target_out_of_reach(void)
 {
+    u16 move = AI_THINKING_STRUCT->moveConsidered;
+    u32 status = gStatuses3[gBattlerTarget] & STATUS3_SEMI_INVULNERABLE;
+    bool32 outOfReach = FALSE;
+
+    if (status != 0
+     && !(gBattleMoves[move].target & (MOVE_TARGET_USER | MOVE_TARGET_USER_OR_SELECTED | MOVE_TARGET_OPPONENTS_FIELD))
+     && !((gStatuses3[gBattlerTarget] & STATUS3_ALWAYS_HITS) && gDisableStructs[gBattlerTarget].battlerWithSureHit == sBattler_AI)
+     && AI_IsFaster(&gBattleMons[sBattler_AI], sBattler_AI, move, &gBattleMons[gBattlerTarget], gBattlerTarget, MOVE_NONE))
+    {
+        outOfReach = TRUE;
+        switch (gBattleMoves[move].effect)
+        {
+        case EFFECT_EARTHQUAKE:
+        case EFFECT_MAGNITUDE:
+            if (status & STATUS3_UNDERGROUND)
+                outOfReach = FALSE;
+            break;
+        case EFFECT_GUST:
+        case EFFECT_TWISTER:
+        case EFFECT_THUNDER:
+        case EFFECT_SKY_UPPERCUT:
+            if (status & STATUS3_ON_AIR)
+                outOfReach = FALSE;
+            break;
+        default:
+            if ((status & STATUS3_UNDERWATER) && (move == MOVE_SURF || move == MOVE_WHIRLPOOL))
+                outOfReach = FALSE;
+            break;
+        }
+    }
+
+    if (outOfReach)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
 }
 
 static void Cmd_count_usable_party_mons(void)
@@ -1361,48 +1676,20 @@ static void Cmd_get_ability(void)
     else
         battler = gBattlerTarget;
 
-    if (gActiveBattler != battler)
+    if ((battler & BIT_SIDE) != (sBattler_AI & BIT_SIDE))
     {
-        if (BATTLE_HISTORY->abilities[battler] != 0)
+        AI_THINKING_STRUCT->funcResult = AI_GetKnownAbility(battler);
+        if (AI_THINKING_STRUCT->funcResult == ABILITY_NONE)
         {
-            AI_THINKING_STRUCT->funcResult = BATTLE_HISTORY->abilities[battler];
-            gAIScriptPtr += 2;
-            return;
-        }
-
-        // abilities that prevent fleeing.
-        if (gBattleMons[battler].ability == ABILITY_SHADOW_TAG
-        || gBattleMons[battler].ability == ABILITY_MAGNET_PULL
-        || gBattleMons[battler].ability == ABILITY_ARENA_TRAP)
-        {
-            AI_THINKING_STRUCT->funcResult = gBattleMons[battler].ability;
-            gAIScriptPtr += 2;
-            return;
-        }
-
-        if (gSpeciesInfo[gBattleMons[battler].species].abilities[0] != ABILITY_NONE)
-        {
-            if (gSpeciesInfo[gBattleMons[battler].species].abilities[1] != ABILITY_NONE)
-            {
-                // AI has no knowledge of opponent, so it guesses which ability.
-                if (Random() & 1)
-                    AI_THINKING_STRUCT->funcResult = gSpeciesInfo[gBattleMons[battler].species].abilities[0];
-                else
-                    AI_THINKING_STRUCT->funcResult = gSpeciesInfo[gBattleMons[battler].species].abilities[1];
-            }
-            else
-            {
-                AI_THINKING_STRUCT->funcResult = gSpeciesInfo[gBattleMons[battler].species].abilities[0]; // It's definitely ability 1.
-            }
-        }
-        else
-        {
-            AI_THINKING_STRUCT->funcResult = gSpeciesInfo[gBattleMons[battler].species].abilities[1]; // AI can't actually reach this part since no Pokémon has ability 2 and no ability 1.
+            // AI has no knowledge of opponent, so it guesses which ability.
+            AI_THINKING_STRUCT->funcResult = gSpeciesInfo[gBattleMons[battler].species].abilities[Random() & 1];
+            if (AI_THINKING_STRUCT->funcResult == ABILITY_NONE)
+                AI_THINKING_STRUCT->funcResult = gSpeciesInfo[gBattleMons[battler].species].abilities[0];
         }
     }
     else
     {
-        // The AI knows its own ability.
+        // The AI knows its own side's abilities.
         AI_THINKING_STRUCT->funcResult = gBattleMons[battler].ability;
     }
 
@@ -1412,46 +1699,16 @@ static void Cmd_get_ability(void)
 static void Cmd_check_ability(void)
 {
     u32 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
-    u32 ability = gAIScriptPtr[2];
+    u32 ability;
 
-    if (gAIScriptPtr[1] == AI_TARGET || gAIScriptPtr[1] == AI_TARGET_PARTNER)
+    if ((battler & BIT_SIDE) != (sBattler_AI & BIT_SIDE))
     {
-        if (BATTLE_HISTORY->abilities[battler] != ABILITY_NONE)
-        {
-            ability = BATTLE_HISTORY->abilities[battler];
-            AI_THINKING_STRUCT->funcResult = ability;
-        }
-        // Abilities that prevent fleeing.
-        else if (gBattleMons[battler].ability == ABILITY_SHADOW_TAG
-        || gBattleMons[battler].ability == ABILITY_MAGNET_PULL
-        || gBattleMons[battler].ability == ABILITY_ARENA_TRAP)
-        {
-            ability = gBattleMons[battler].ability;
-        }
-        else if (gSpeciesInfo[gBattleMons[battler].species].abilities[0] != ABILITY_NONE)
-        {
-            if (gSpeciesInfo[gBattleMons[battler].species].abilities[1] != ABILITY_NONE)
-            {
-                u8 abilityDummyVariable = ability; // Needed to match.
-                if (gSpeciesInfo[gBattleMons[battler].species].abilities[0] != abilityDummyVariable
-                && gSpeciesInfo[gBattleMons[battler].species].abilities[1] != abilityDummyVariable)
-                {
-                    ability = gSpeciesInfo[gBattleMons[battler].species].abilities[0];
-                }
-                else
-                {
-                    ability = ABILITY_NONE;
-                }
-            }
-            else
-            {
-                ability = gSpeciesInfo[gBattleMons[battler].species].abilities[0];
-            }
-        }
-        else
-        {
-            ability = gSpeciesInfo[gBattleMons[battler].species].abilities[1]; // AI can't actually reach this part since no Pokémon has ability 2 and no ability 1.
-        }
+        ability = AI_GetKnownAbility(battler);
+        // It could still be either of two: unable to answer unless neither is the one asked about
+        if (ability == ABILITY_NONE
+         && gSpeciesInfo[gBattleMons[battler].species].abilities[0] != gAIScriptPtr[2]
+         && gSpeciesInfo[gBattleMons[battler].species].abilities[1] != gAIScriptPtr[2])
+            ability = gSpeciesInfo[gBattleMons[battler].species].abilities[0];
     }
     else
     {
@@ -1472,45 +1729,20 @@ static void Cmd_check_ability(void)
 static void Cmd_get_highest_type_effectiveness(void)
 {
     s32 i;
-    u8 *dynamicMoveType;
 
-    gDynamicBasePower = 0;
-    dynamicMoveType = &gBattleStruct->dynamicMoveType;
-    *dynamicMoveType = 0;
-    gBattleScripting.dmgMultiplier = 1;
-    gMoveResultFlags = 0;
-    gCritMultiplier = 1;
+    CalcMoveDamages();
     AI_THINKING_STRUCT->funcResult = 0;
 
     for (i = 0; i < MAX_MON_MOVES; i++)
     {
-        gBattleMoveDamage = 40;
-        gCurrentMove = gBattleMons[sBattler_AI].moves[i];
+        u16 move = gBattleMons[sBattler_AI].moves[i];
 
-        if (gCurrentMove != MOVE_NONE)
+        if (move != MOVE_NONE)
         {
-            // TypeCalc does not assign to gMoveResultFlags, Cmd_typecalc does
-            // This makes the check for gMoveResultFlags below always fail
-#ifdef BUGFIX
-            gMoveResultFlags = TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
-#else
-            TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
-#endif
+            u32 effectiveness = AI_GetMoveEffectiveness(&gBattleMons[sBattler_AI], &AI_THINKING_STRUCT->target, move);
 
-            if (gBattleMoveDamage == 120) // Super effective STAB.
-                gBattleMoveDamage = AI_EFFECTIVENESS_x2;
-            if (gBattleMoveDamage == 240)
-                gBattleMoveDamage = AI_EFFECTIVENESS_x4;
-            if (gBattleMoveDamage == 30) // Not very effective STAB.
-                gBattleMoveDamage = AI_EFFECTIVENESS_x0_5;
-            if (gBattleMoveDamage == 15)
-                gBattleMoveDamage = AI_EFFECTIVENESS_x0_25;
-
-            if (gMoveResultFlags & MOVE_RESULT_DOESNT_AFFECT_FOE)
-                gBattleMoveDamage = AI_EFFECTIVENESS_x0;
-
-            if (AI_THINKING_STRUCT->funcResult < gBattleMoveDamage)
-                AI_THINKING_STRUCT->funcResult = gBattleMoveDamage;
+            if (AI_THINKING_STRUCT->funcResult < effectiveness)
+                AI_THINKING_STRUCT->funcResult = effectiveness;
         }
     }
 
@@ -1519,51 +1751,20 @@ static void Cmd_get_highest_type_effectiveness(void)
 
 static void Cmd_if_type_effectiveness(void)
 {
-    u8 damageVar;
-
-    gDynamicBasePower = 0;
-    gBattleStruct->dynamicMoveType = 0;
-    gBattleScripting.dmgMultiplier = 1;
-    gMoveResultFlags = 0;
-    gCritMultiplier = 1;
-
-    gBattleMoveDamage = AI_EFFECTIVENESS_x1;
-    gCurrentMove = AI_THINKING_STRUCT->moveConsidered;
-
-    // TypeCalc does not assign to gMoveResultFlags, Cmd_typecalc does
-    // This makes the check for gMoveResultFlags below always fail
-    // This is how you get the "dual non-immunity" glitch, where AI
-    // will use ineffective moves on immune pokémon if the second type
-    // has a non-neutral, non-immune effectiveness
-#ifdef BUGFIX
-    gMoveResultFlags = TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
-#else
-    TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
-#endif
-
-    if (gBattleMoveDamage == 120) // Super effective STAB.
-        gBattleMoveDamage = AI_EFFECTIVENESS_x2;
-    if (gBattleMoveDamage == 240)
-        gBattleMoveDamage = AI_EFFECTIVENESS_x4;
-    if (gBattleMoveDamage == 30) // Not very effective STAB.
-        gBattleMoveDamage = AI_EFFECTIVENESS_x0_5;
-    if (gBattleMoveDamage == 15)
-        gBattleMoveDamage = AI_EFFECTIVENESS_x0_25;
-
-    if (gMoveResultFlags & MOVE_RESULT_DOESNT_AFFECT_FOE)
-        gBattleMoveDamage = AI_EFFECTIVENESS_x0;
-
-    // Store gBattleMoveDamage in a u8 variable because gAIScriptPtr[1] is a u8.
-    damageVar = gBattleMoveDamage;
-
-    if (damageVar == gAIScriptPtr[1])
+    CalcMoveDamages();
+    if (AI_GetMoveEffectiveness(&gBattleMons[sBattler_AI], &AI_THINKING_STRUCT->target, AI_THINKING_STRUCT->moveConsidered) == gAIScriptPtr[1])
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
         gAIScriptPtr += 6;
 }
 
-static void Cmd_nop_32(void)
+// Jumps if the target is expected to take off at least this share of the AI mon's HP in one hit
+static void Cmd_if_target_damage_at_least(void)
 {
+    if (GetDamageFromTarget() * 100 >= gBattleMons[sBattler_AI].maxHP * gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
 }
 
 static void Cmd_nop_33(void)
@@ -1738,28 +1939,9 @@ static void Cmd_if_stat_level_not_equal(void)
 
 static void Cmd_if_can_faint(void)
 {
-    if (gBattleMoves[AI_THINKING_STRUCT->moveConsidered].power < 2)
-    {
-        gAIScriptPtr += 5;
-        return;
-    }
+    s32 damage = GetConsideredMoveDamage();
 
-    gDynamicBasePower = 0;
-    gBattleStruct->dynamicMoveType = 0;
-    gBattleScripting.dmgMultiplier = 1;
-    gMoveResultFlags = 0;
-    gCritMultiplier = 1;
-    gCurrentMove = AI_THINKING_STRUCT->moveConsidered;
-    AI_CalcDmg(sBattler_AI, gBattlerTarget);
-    TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
-
-    gBattleMoveDamage = gBattleMoveDamage * AI_THINKING_STRUCT->simulatedRNG[AI_THINKING_STRUCT->movesetIndex] / 100;
-
-    // Moves always do at least 1 damage.
-    if (gBattleMoveDamage == 0)
-        gBattleMoveDamage = 1;
-
-    if (gBattleMons[gBattlerTarget].hp <= gBattleMoveDamage)
+    if (damage != 0 && gBattleMons[gBattlerTarget].hp <= damage)
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
         gAIScriptPtr += 5;
@@ -1767,30 +1949,9 @@ static void Cmd_if_can_faint(void)
 
 static void Cmd_if_cant_faint(void)
 {
-    if (gBattleMoves[AI_THINKING_STRUCT->moveConsidered].power < 2)
-    {
-        gAIScriptPtr += 5;
-        return;
-    }
+    s32 damage = GetConsideredMoveDamage();
 
-    gDynamicBasePower = 0;
-    gBattleStruct->dynamicMoveType = 0;
-    gBattleScripting.dmgMultiplier = 1;
-    gMoveResultFlags = 0;
-    gCritMultiplier = 1;
-    gCurrentMove = AI_THINKING_STRUCT->moveConsidered;
-    AI_CalcDmg(sBattler_AI, gBattlerTarget);
-    TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
-
-    gBattleMoveDamage = gBattleMoveDamage * AI_THINKING_STRUCT->simulatedRNG[AI_THINKING_STRUCT->movesetIndex] / 100;
-
-#ifdef BUGFIX
-    // Moves always do at least 1 damage.
-    if (gBattleMoveDamage == 0)
-        gBattleMoveDamage = 1;
-#endif
-
-    if (gBattleMons[gBattlerTarget].hp > gBattleMoveDamage)
+    if (damage != 0 && gBattleMons[gBattlerTarget].hp > damage)
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
         gAIScriptPtr += 5;
@@ -1798,172 +1959,34 @@ static void Cmd_if_cant_faint(void)
 
 static void Cmd_if_has_move(void)
 {
-    s32 i;
-
-#ifdef BUGFIX
-    const u16 move = T1_READ_16(gAIScriptPtr + 2);
-    const u16 *movePtr = &move;    
-#else
-    const u16 *movePtr = (u16 *)(gAIScriptPtr + 2);
-#endif
-
-    switch (gAIScriptPtr[1])
-    {
-    case AI_USER:
-        for (i = 0; i < MAX_MON_MOVES; i++)
-        {
-            if (gBattleMons[sBattler_AI].moves[i] == *movePtr)
-                break;
-        }
-        if (i == MAX_MON_MOVES)
-            gAIScriptPtr += 8;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
-        break;
-    case AI_USER_PARTNER:
-        if (gBattleMons[BATTLE_PARTNER(sBattler_AI)].hp == 0)
-        {
-            gAIScriptPtr += 8;
-            break;
-        }
-        else
-        {
-            for (i = 0; i < MAX_MON_MOVES; i++)
-            {
-                if (gBattleMons[BATTLE_PARTNER(sBattler_AI)].moves[i] == *movePtr)
-                    break;
-            }
-        }
-        if (i == MAX_MON_MOVES)
-            gAIScriptPtr += 8;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
-        break;
-    case AI_TARGET:
-    case AI_TARGET_PARTNER:
-        for (i = 0; i < MAX_MON_MOVES; i++)
-        {
-            if (BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] == *movePtr)
-                break;
-        }
-        if (i == MAX_MON_MOVES)
-            gAIScriptPtr += 8;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
-        break;
-    }
+    if (DoesBattlerHaveMove(gAIScriptPtr[1], T1_READ_16(gAIScriptPtr + 2), -1))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
+    else
+        gAIScriptPtr += 8;
 }
 
 static void Cmd_if_doesnt_have_move(void)
 {
-    s32 i;
-
-#ifdef BUGFIX
-    const u16 move = T1_READ_16(gAIScriptPtr + 2);
-    const u16 *movePtr = &move;    
-#else
-    const u16 *movePtr = (u16 *)(gAIScriptPtr + 2);
-#endif
-
-    switch(gAIScriptPtr[1])
-    {
-    case AI_USER:
-    case AI_USER_PARTNER: // UB: no separate check for user partner.
-        for (i = 0; i < MAX_MON_MOVES; i++)
-        {
-            if (gBattleMons[sBattler_AI].moves[i] == *movePtr)
-                break;
-        }
-        if (i != MAX_MON_MOVES)
-            gAIScriptPtr += 8;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
-        break;
-    case AI_TARGET:
-    case AI_TARGET_PARTNER:
-        for (i = 0; i < MAX_MON_MOVES; i++)
-        {
-            if (BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] == *movePtr)
-                break;
-        }
-        if (i != MAX_MON_MOVES)
-            gAIScriptPtr += 8;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
-        break;
-    }
+    if (!DoesBattlerHaveMove(gAIScriptPtr[1], T1_READ_16(gAIScriptPtr + 2), -1))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
+    else
+        gAIScriptPtr += 8;
 }
 
 static void Cmd_if_has_move_with_effect(void)
 {
-    s32 i;
-
-    switch (gAIScriptPtr[1])
-    {
-    case AI_USER:
-    case AI_USER_PARTNER:
-        for (i = 0; i < MAX_MON_MOVES; i++)
-        {
-            if (gBattleMons[sBattler_AI].moves[i] != 0 && gBattleMoves[gBattleMons[sBattler_AI].moves[i]].effect == gAIScriptPtr[2])
-                break;
-        }
-        if (i == MAX_MON_MOVES)
-            gAIScriptPtr += 7;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
-        break;
-    case AI_TARGET:
-    case AI_TARGET_PARTNER:
-        for (i = 0; i < MAX_MON_MOVES; i++)
-        {
-            // BUG: checks sBattler_AI instead of gBattlerTarget.
-            #ifndef BUGFIX
-            if (gBattleMons[sBattler_AI].moves[i] != 0 && gBattleMoves[BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i]].effect == gAIScriptPtr[2])
-                break;
-            #else
-            if (gBattleMons[gBattlerTarget].moves[i] != 0 && gBattleMoves[BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i]].effect == gAIScriptPtr[2])
-                break;
-            #endif
-        }
-        if (i == MAX_MON_MOVES)
-            gAIScriptPtr += 7;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
-        break;
-    }
+    if (DoesBattlerHaveMove(gAIScriptPtr[1], MOVE_NONE, gAIScriptPtr[2]))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
+    else
+        gAIScriptPtr += 7;
 }
 
 static void Cmd_if_doesnt_have_move_with_effect(void)
 {
-    s32 i;
-
-    switch (gAIScriptPtr[1])
-    {
-    case AI_USER:
-    case AI_USER_PARTNER:
-        for (i = 0; i < MAX_MON_MOVES; i++)
-        {
-            if(gBattleMons[sBattler_AI].moves[i] != 0 && gBattleMoves[gBattleMons[sBattler_AI].moves[i]].effect == gAIScriptPtr[2])
-                break;
-        }
-        if (i != MAX_MON_MOVES)
-            gAIScriptPtr += 7;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
-        break;
-    case AI_TARGET:
-    case AI_TARGET_PARTNER:
-        for (i = 0; i < MAX_MON_MOVES; i++)
-        {
-            if (BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] && gBattleMoves[BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i]].effect == gAIScriptPtr[2])
-                break;
-        }
-        if (i != MAX_MON_MOVES)
-            gAIScriptPtr += 7;
-        else
-            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
-        break;
-    }
+    if (!DoesBattlerHaveMove(gAIScriptPtr[1], MOVE_NONE, gAIScriptPtr[2]))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
+    else
+        gAIScriptPtr += 7;
 }
 
 static void Cmd_if_any_move_disabled_or_encored(void)
@@ -2046,8 +2069,8 @@ static void Cmd_get_hold_effect(void)
     else
         battler = gBattlerTarget;
 
-    if (gActiveBattler != battler)
-        AI_THINKING_STRUCT->funcResult = GetItemHoldEffect(BATTLE_HISTORY->itemEffects[battler]);
+    if ((battler & BIT_SIDE) != (sBattler_AI & BIT_SIDE))
+        AI_THINKING_STRUCT->funcResult = AI_GetKnownHoldEffect(battler);
     else
         AI_THINKING_STRUCT->funcResult = GetItemHoldEffect(gBattleMons[battler].item);
 
@@ -2057,25 +2080,16 @@ static void Cmd_get_hold_effect(void)
 static void Cmd_if_holds_item(void)
 {
     u8 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
-    u16 item;
-    u8 itemLo, itemHi;
+    u16 item = T1_READ_16(gAIScriptPtr + 2);
+    bool32 holdsItem;
 
+    // Of the other side's items only what they do has been seen
     if ((battler & BIT_SIDE) == (sBattler_AI & BIT_SIDE))
-        item = gBattleMons[battler].item;
+        holdsItem = (gBattleMons[battler].item == item);
     else
-        item = BATTLE_HISTORY->itemEffects[battler];
+        holdsItem = (AI_GetKnownHoldEffect(battler) != HOLD_EFFECT_NONE && gBattleMons[battler].item == item);
 
-    itemHi = gAIScriptPtr[2];
-    itemLo = gAIScriptPtr[3];
-
-#ifdef BUGFIX
-    // This bug doesn't affect the vanilla game because this script command
-    // is only used to check ITEM_PERSIM_BERRY, whose high byte happens to
-    // be 0.
-    if (((itemHi << 8) | itemLo) == item)
-#else
-    if ((itemLo | itemHi) == item)
-#endif
+    if (holdsItem)
         gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
     else
         gAIScriptPtr += 8;
