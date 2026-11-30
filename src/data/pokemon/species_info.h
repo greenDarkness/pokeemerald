@@ -8857,7 +8857,7 @@ const struct SpeciesInfo gSpeciesInfo[] =
         .safariZoneFleeRate = 0,
         .bodyColor = BODY_COLOR_BROWN,
         .noFlip = TRUE,
-        .timeOfDay = TIME_OF_DAY_ENCOUNTER_MORNING | TIME_OF_DAY_ENCOUNTER_DAY,
+        .timeOfDay = TIME_OF_DAY_ENCOUNTER_ANY,
     },
 
     [SPECIES_WINGULL] =

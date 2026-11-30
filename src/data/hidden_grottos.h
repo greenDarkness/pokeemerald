@@ -359,6 +359,17 @@ static const struct HiddenGrotto sHiddenGrottosHoenn[] = {
         .item2Chance = 0,
         .eggChance = 70,
     },
+    {
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+        .x = 76,
+        .y = 2,
+        .mon1Chance = 35,
+        .mon2Chance = 10,
+        .item1Chance = 10,
+        .item2Chance = 0,
+        .eggChance = 5,
+    },
 };
 
 static const struct HiddenGrottoMon sHiddenGrottoMons1Hoenn[] = {
@@ -544,6 +555,35 @@ static const struct HiddenGrottoMon sHiddenGrottoMons1Hoenn[] = {
         .location = MAP_NUM(MAP_ROUTE115),
         .mapGroup = MAP_GROUP(MAP_ROUTE115),
     },
+    // Route 113
+    {
+        .species = SPECIES_SPINDA,
+        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .level = LEVEL_RANGE(35, 70),
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .species = SPECIES_EXEGGCUTE,
+        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .level = LEVEL_RANGE(25, 35),
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .species = SPECIES_SKARMORY,
+        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .level = LEVEL_RANGE(35, 70),
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .species = SPECIES_PONYTA,
+        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .level = LEVEL_RANGE(25, 35),
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
 };
 
 static const struct HiddenGrottoMon sHiddenGrottoMons2Hoenn[] = {
@@ -622,6 +662,29 @@ static const struct HiddenGrottoMon sHiddenGrottoMons2Hoenn[] = {
         .location = MAP_NUM(MAP_ROUTE116),
         .mapGroup = MAP_GROUP(MAP_ROUTE116),
     },
+    // Route 113
+    {
+        .species = SPECIES_SKARMORY,
+        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .level = LEVEL_RANGE(25, 35),
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .species = SPECIES_RAPIDASH,
+        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .level = LEVEL_RANGE(40, 70),
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .species = SPECIES_TORCHIC,
+        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .level = 15,
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    
 };
 
 static const struct HiddenGrottoItem sHiddenGrottoItems1Hoenn[] = {
@@ -731,6 +794,37 @@ static const struct HiddenGrottoItem sHiddenGrottoItems1Hoenn[] = {
         .item = ITEM_HEAL_POWDER,
         .location = MAP_NUM(MAP_ROUTE117),
         .mapGroup = MAP_GROUP(MAP_ROUTE117),
+    },
+    // Route 113
+    {
+        .item = ITEM_HEAL_POWDER,
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .item = ITEM_ENERGY_ROOT,
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .item = ITEM_REVIVAL_HERB,
+        .location = MAP_NUM(MAP_ROUTE103),
+        .mapGroup = MAP_GROUP(MAP_ROUTE103),
+    },
+    {
+        .item = ITEM_SHARP_BEAK,
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .item = ITEM_METAL_COAT,
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
+    },
+    {
+        .item = ITEM_CHARCOAL,
+        .location = MAP_NUM(MAP_ROUTE113),
+        .mapGroup = MAP_GROUP(MAP_ROUTE113),
     },
 };
 

@@ -289,8 +289,8 @@ static const struct OutbreakSpecies sPokeOutbreakSpeciesList[] = {
     {
         .species = SPECIES_EKANS,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
-        .levels = {11, LEVEL_RANGE(30, 35)},
-        .maps = {MAP_ROUTE103, MAP_ROUTE110},
+        .levels = {11, LEVEL_RANGE(30, 35), LEVEL_RANGE(30, 35)},
+        .maps = {MAP_ROUTE103, MAP_ROUTE110, MAP_ROUTE113},
         .encounterType = OUTBREAK_LAND | OUTBREAK_FISHING
     },
     {

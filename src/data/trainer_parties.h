@@ -8030,25 +8030,26 @@ static const struct TrainerMonItemCustomMoves sParty_Jani[] = {
 
 static const struct TrainerMonItemCustomMoves sParty_Lao1[] = {
     {
-        .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_KOFFING,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_POISON_GAS, MOVE_TACKLE, MOVE_SMOG, MOVE_SELF_DESTRUCT},
+        .ivs = {31, 31, 31, 31, 30, 30}, //BUG
+        .lvl = 67,
+        .species = SPECIES_FORRETRESS,
+        .heldItem = ITEM_QUICK_CLAW,
+        .moves = {MOVE_SPIKES, MOVE_EXPLOSION, MOVE_PROTECT, MOVE_HIDDEN_POWER},
     },
     {
         .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_KOFFING,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_POISON_GAS, MOVE_TACKLE, MOVE_SMOG, MOVE_SELF_DESTRUCT},
+        .lvl = 67,
+        .species = SPECIES_ARBOK,
+        .ability = 1,
+        .heldItem = ITEM_CHESTO_BERRY,
+        .moves = {MOVE_SLUDGE_BOMB, MOVE_GLARE, MOVE_REST, MOVE_SLEEP_TALK},
     },
     {
         .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_KOFFING,
+        .lvl = 67,
+        .species = SPECIES_WEEZING,
         .heldItem = ITEM_NONE,
-        .moves = {MOVE_POISON_GAS, MOVE_TACKLE, MOVE_SLUDGE, MOVE_SELF_DESTRUCT},
+        .moves = {MOVE_SLUDGE_BOMB, MOVE_WILL_O_WISP, MOVE_PAIN_SPLIT, MOVE_NONE},
     },
 };
 

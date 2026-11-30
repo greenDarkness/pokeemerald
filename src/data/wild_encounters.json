@@ -1157,12 +1157,12 @@
               {
                 "min_level": 16,
                 "max_level": 21,
-                "species": "SPECIES_EKANS"
+                "species": "SPECIES_SLUGMA"
               },
               {
-                "min_level": 22,
+                "min_level": 38,
                 "max_level": 99,
-                "species": "SPECIES_ARBOK"
+                "species": "SPECIES_MAGCARGO"
               },
               {
                 "min_level": 36,
