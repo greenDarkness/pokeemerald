@@ -1378,26 +1378,63 @@ static const struct TrainerMonItemCustomMoves sParty_Leroy[] = {
 
 static const struct TrainerMonItemCustomMoves sParty_Wilton1[] = {
     {
-        .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_ELECTRIKE,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL}
+        .ivs = {30, 30, 30, 30, 30, 31}, //Flying
+        .lvl = 67,
+        .nature = NATURE_ADAMANT,
+        .evs = {4, 252, 0, 0, 0, 252},
+        .species = SPECIES_SALAMENCE,
+        .heldItem = ITEM_CHOICE_BAND,
+        .moves = {MOVE_HIDDEN_POWER, MOVE_EARTHQUAKE, MOVE_ROCK_SLIDE, MOVE_BRICK_BREAK}
+    },
+     {
+        .ivs = {31, 0, 30, 31, 31, 31}, //Ice
+        .lvl = 68,
+        .nature = NATURE_TIMID,
+        .evs = {44, 0, 0, 248, 0, 216},
+        .species = SPECIES_MANECTRIC,
+        .heldItem = ITEM_PETAYA_BERRY,
+        .moves = {MOVE_THUNDERBOLT, MOVE_SUBSTITUTE, MOVE_CRUNCH, MOVE_HIDDEN_POWER}
     },
     {
         .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_WAILMER,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL}
+        .lvl = 68,
+        .nature = NATURE_CALM,
+        .evs = {0, 0, 212, 0, 252, 44},
+        .species = SPECIES_WAILORD,
+        .ability = 0,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_SURF, MOVE_REST, MOVE_SLEEP_TALK, MOVE_ROAR}
+    },
+    {
+        .ivs = {31, 31, 31, 31, 30, 30}, //Bug
+        .lvl = 68,
+        .nature = NATURE_ADAMANT,
+        .evs = {4, 96, 240, 0, 160, 8},
+        .species = SPECIES_HARIYAMA,
+        .ability = 1,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_KNOCK_OFF, MOVE_ROCK_SLIDE, MOVE_BRICK_BREAK, MOVE_HIDDEN_POWER}
     },
     {
         .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_MAKUHITA,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL}
-    }
+        .lvl = 68,
+        .nature = NATURE_ADAMANT,
+        .evs = {140, 252, 0, 0, 0, 116},
+        .species = SPECIES_CLAYDOL,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_EARTHQUAKE, MOVE_RAPID_SPIN, MOVE_SHADOW_BALL, MOVE_EXPLOSION}
+    },
+    {
+        .iv = 255,
+        .lvl = 67,
+        .nature = NATURE_MODEST,
+        .evs = {0, 0, 252, 252, 0, 4},
+        .species = SPECIES_BLISSEY,
+        .ability = 0,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_THUNDERBOLT, MOVE_ICE_BEAM, MOVE_SOFT_BOILED, MOVE_AROMATHERAPY}
+    },
+    
 };
 
 static const struct TrainerMonItemCustomMoves sParty_Edgar[] = {
