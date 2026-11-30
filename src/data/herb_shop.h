@@ -168,4 +168,7 @@ static const struct HerbShopIngredient sHerbShopIngredients[] = {
     {.item = ITEM_SHARP_BEAK,    .ip = 3},
     {.item = ITEM_SILVER_POWDER, .ip = 3},
     {.item = ITEM_WHITE_HERB,    .ip = 2},
+    {.item = ITEM_BIG_PEARL,  .ip = 3},
+    {.item = ITEM_PEARL, .ip = 1},
+    {.item = ITEM_CHARCOAL, .ip = 1},
 };
