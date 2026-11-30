@@ -4762,18 +4762,12 @@ void SetWeather(u32 weather)
     SetNextWeather(GetSavedWeather());
 }
 
-static bool32 IsClearWeather(u32 weather)
-{
-    return weather == WEATHER_NONE || weather == WEATHER_SUNNY;
-}
-
-// Weather trigger tiles (e.g. the edges of Route 119's and 123's rainy areas). On a day the map
-// has a seasonal weather, a tile that sets the map's own header weather sets the seasonal
-// weather instead, so seasons.h covers the map's normal part while the trigger zones keep their
-// weather. NONE and SUNNY count as the same, as Jagged Pass has a NONE header with SUNNY tiles.
+// Weather trigger tiles (e.g. the edges of Route 119's and 123's rainy areas). A SUNNY tile is
+// where a trigger zone's weather ends, so it sets the weather seasons.h has for the map today,
+// and SUNNY only if it has none. The other tiles set their own weather.
 void SetCoordEventWeather(u32 weather)
 {
-    if (weather == gMapHeader.weather || (IsClearWeather(weather) && IsClearWeather(gMapHeader.weather)))
+    if (weather == WEATHER_SUNNY)
     {
         u8 seasonalWeather = FindCurrMapSeasonalWeather();
 
