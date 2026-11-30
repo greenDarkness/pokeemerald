@@ -1746,25 +1746,61 @@ static const struct TrainerMonItemCustomMoves sParty_Keira[] = {
 static const struct TrainerMonItemCustomMoves sParty_Brooke1[] = {
     {
         .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_WINGULL,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL}
+        .lvl = 68,
+        .nature = NATURE_BOLD,
+        .evs = {252, 0, 0, 252, 0, 4},
+        .species = SPECIES_PELIPPER,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_SURF, MOVE_TOXIC, MOVE_REST, MOVE_SLEEP_TALK}
     },
     {
         .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_NUMEL,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL}
+        .lvl = 68,
+        .nature = NATURE_QUIET,
+        .evs = {220, 0, 0, 144, 144, 0},
+        .species = SPECIES_CAMERUPT,
+        .heldItem = ITEM_FOCUS_BAND,
+        .moves = {MOVE_EXPLOSION, MOVE_TOXIC, MOVE_EARTHQUAKE, MOVE_FLAMETHROWER}
     },
     {
         .iv = 255,
-        .lvl = 17,
+        .lvl = 68,
+        .nature = NATURE_TIMID,
+        .evs = {32, 0, 0, 0, 244, 232},
         .species = SPECIES_ROSELIA,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL}
-    }
+        .ability = 0,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_SPIKES, MOVE_LEECH_SEED, MOVE_GIGA_DRAIN, MOVE_SUBSTITUTE}
+    },
+    {
+        .iv = 255,
+        .lvl = 67,
+        .nature = NATURE_IMPISH,
+        .evs = {252, 196, 0, 0, 28, 32},
+        .species = SPECIES_FLYGON,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_EARTHQUAKE, MOVE_ROCK_SLIDE, MOVE_TOXIC, MOVE_PROTECT}
+    },
+    {
+        .iv = 255,
+        .lvl = 67,
+        .nature = NATURE_CAREFUL,
+        .evs = {252, 0, 0, 0, 252, 4},
+        .species = SPECIES_SKARMORY,
+        .ability = 0,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_SPIKES, MOVE_ROAR, MOVE_DRILL_PECK, MOVE_NONE}
+    },
+    {
+        .iv = 255,
+        .lvl = 67,
+        .nature = NATURE_TIMID,
+        .evs = {0, 0, 0, 252, 4, 252},
+        .species = SPECIES_JYNX,
+        .heldItem = ITEM_NEVER_MELT_ICE,
+        .moves = {MOVE_LOVELY_KISS, MOVE_ICE_BEAM, MOVE_SUBSTITUTE, MOVE_CALM_MIND}
+    },
+    
 };
 
 static const struct TrainerMonItemCustomMoves sParty_Jennifer[] = {
