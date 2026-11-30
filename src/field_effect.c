@@ -20,6 +20,7 @@
 #include "palette.h"
 #include "party_menu.h"
 #include "pokemon.h"
+#include "radio.h"
 #include "region_map.h"
 #include "script.h"
 #include "sound.h"
@@ -3218,7 +3219,8 @@ u8 FldEff_UseSurf(void)
     u8 taskId = CreateTask(Task_SurfFieldEffect, 0xff);
     gTasks[taskId].tMonId = gFieldEffectArguments[0];
     Overworld_ClearSavedMusic();
-    Overworld_ChangeMusicTo(MUS_SURF);
+    if (!Radio_IsForced())
+        Overworld_ChangeMusicTo(MUS_SURF);
     return FALSE;
 }
 

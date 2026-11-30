@@ -90,6 +90,7 @@ enum
     POKENAV_SUBSTRUCT_REGION_MAP,
     POKENAV_SUBSTRUCT_LIST,
     POKENAV_SUBSTRUCT_MON_LIST,
+    POKENAV_SUBSTRUCT_RADIO,
     POKENAV_SUBSTRUCT_COUNT,
 };
 
@@ -101,6 +102,7 @@ enum
     POKENAV_GFX_MATCH_CALL_MENU,
     POKENAV_GFX_MAP_MENU_ZOOMED_OUT,
     POKENAV_GFX_MAP_MENU_ZOOMED_IN,
+    POKENAV_GFX_RADIO_MENU,
     POKENAV_GFX_PARTY_MENU,
     POKENAV_GFX_SEARCH_MENU,
     POKENAV_GFX_COOL_MENU,
@@ -116,12 +118,12 @@ enum
 #define POKENAV_MENU_IDS_START 100000
 enum
 {
-    POKENAV_MAIN_MENU = POKENAV_MENU_IDS_START, // The main menu where the player selects Hoenn Map/Condition/Match Call/Ribbons
+    POKENAV_MAIN_MENU = POKENAV_MENU_IDS_START, // The main menu where the player selects Radio/Hoenn Map/Condition/Match Call
     POKENAV_MAIN_MENU_CURSOR_ON_MAP,
-    POKENAV_CONDITION_MENU,                     // The first Condition screen where the player selects Party or Search
+    POKENAV_CONDITION_MENU,                     // The first Condition screen where the player selects Party, Search or Ribbons
     POKENAV_CONDITION_SEARCH_MENU,              // The Condition search menu where the player selects a search parameter
     POKENAV_MAIN_MENU_CURSOR_ON_MATCH_CALL,
-    POKENAV_MAIN_MENU_CURSOR_ON_RIBBONS,
+    POKENAV_CONDITION_MENU_CURSOR_ON_RIBBONS,   // Exited the ribbon list back to the Condition screen
     POKENAV_REGION_MAP,
     POKENAV_CONDITION_GRAPH_PARTY,              // The Condition graph screen when Party has been selected
     POKENAV_CONDITION_SEARCH_RESULTS,           // The list of results from a Condition search
@@ -131,14 +133,17 @@ enum
     POKENAV_RIBBONS_MON_LIST,                   // The list of Pokémon with ribbons
     POKENAV_RIBBONS_SUMMARY_SCREEN,             // The ribbon summary screen shown when a Pokémon has been selected
     POKENAV_RIBBONS_RETURN_TO_MON_LIST,         // Exited the summary screen back to the ribbon list
+    POKENAV_MAIN_MENU_CURSOR_ON_RADIO,
+    POKENAV_RADIO,                              // The radio (pokenav_radio.c)
+    POKENAV_MENU_IDS_END
 };
 
 enum
 {
     POKENAV_MENU_TYPE_DEFAULT,
     POKENAV_MENU_TYPE_UNLOCK_MC,
-    POKENAV_MENU_TYPE_UNLOCK_MC_RIBBONS,
     POKENAV_MENU_TYPE_CONDITION,
+    POKENAV_MENU_TYPE_CONDITION_RIBBONS, // The Condition menu once a ribbon has been won
     POKENAV_MENU_TYPE_CONDITION_SEARCH,
     POKENAV_MENU_TYPE_COUNT
 };
@@ -147,13 +152,14 @@ enum
 // As opposed to the cursor position, which is only relative to the number of options for the current menu
 enum
 {
+    POKENAV_MENUITEM_RADIO,
     POKENAV_MENUITEM_MAP,
     POKENAV_MENUITEM_CONDITION,
     POKENAV_MENUITEM_MATCH_CALL,
-    POKENAV_MENUITEM_RIBBONS,
     POKENAV_MENUITEM_SWITCH_OFF,
     POKENAV_MENUITEM_CONDITION_PARTY,
     POKENAV_MENUITEM_CONDITION_SEARCH,
+    POKENAV_MENUITEM_CONDITION_RIBBONS,
     POKENAV_MENUITEM_CONDITION_CANCEL,
     POKENAV_MENUITEM_CONDITION_SEARCH_COOL,
     POKENAV_MENUITEM_CONDITION_SEARCH_BEAUTY,
@@ -180,6 +186,7 @@ enum
     HELPBAR_RIBBONS_MON_LIST,
     HELPBAR_RIBBONS_LIST,
     HELPBAR_RIBBONS_CHECK,
+    HELPBAR_RADIO,
     HELPBAR_COUNT
 };
 
@@ -386,8 +393,9 @@ void ShutdownPokenav(void);
 // pokenav_menu_handler.c
 bool32 PokenavCallback_Init_MainMenuCursorOnMap(void);
 bool32 PokenavCallback_Init_MainMenuCursorOnMatchCall(void);
-bool32 PokenavCallback_Init_MainMenuCursorOnRibbons(void);
+bool32 PokenavCallback_Init_MainMenuCursorOnRadio(void);
 bool32 PokenavCallback_Init_ConditionMenu(void);
+bool32 PokenavCallback_Init_ConditionMenuCursorOnRibbons(void);
 bool32 PokenavCallback_Init_ConditionSearchMenu(void);
 u32 GetMenuHandlerCallback(void);
 void FreeMenuHandlerSubstruct1(void);
@@ -496,5 +504,14 @@ bool32 OpenRibbonsSummaryMenu(void);
 void CreateRibbonsSummaryLoopedTask(s32 id);
 u32 IsRibbonsSummaryLoopedTaskActive(void);
 void FreeRibbonsSummaryScreen2(void);
+
+// pokenav_radio.c
+bool32 PokenavCallback_Init_Radio(void);
+u32 GetRadioCallback(void);
+void FreeRadioSubstruct1(void);
+bool32 OpenPokenavRadio(void);
+void CreateRadioLoopedTask(s32 index);
+bool32 IsRadioLoopedTaskActive(void);
+void FreeRadioSubstruct2(void);
 
 #endif // GUARD_POKENAV_H

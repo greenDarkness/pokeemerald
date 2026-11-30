@@ -24,11 +24,14 @@
 #define GFXTAG_OPTIONS    3
 
 #define PALTAG_BLUE_LIGHT 3
-#define PALTAG_OPTIONS_DEFAULT 4 // Includes green for Smart/Region Map and yellow for Tough
-#define PALTAG_OPTIONS_BLUE 5
-#define PALTAG_OPTIONS_PINK 6
-#define PALTAG_OPTIONS_BEIGE 7
-#define PALTAG_OPTIONS_RED 8
+// The options' tags follow one another, and are no other PokeNav screen's: the region map leaves
+// its player icon's palette (tag 9) loaded, which a palette here with that tag would be taken for.
+#define PALTAG_OPTIONS_DEFAULT 21 // Includes green for Smart/Region Map and yellow for Tough
+#define PALTAG_OPTIONS_BLUE 22
+#define PALTAG_OPTIONS_PINK 23
+#define PALTAG_OPTIONS_BEIGE 24
+#define PALTAG_OPTIONS_RED 25
+#define PALTAG_OPTIONS_TEAL 26
 
 #define PALTAG_OPTIONS_START PALTAG_OPTIONS_DEFAULT
 
@@ -193,7 +196,7 @@ static const struct CompressedSpriteSheet sPokenavOptionsSpriteSheets[] =
 {
     {
         .data = gPokenavOptions_Gfx,
-        .size = 0x3400,
+        .size = 0x3800,
         .tag = GFXTAG_OPTIONS
     },
     {
@@ -210,6 +213,7 @@ static const struct SpritePalette sPokenavOptionsSpritePalettes[] =
     {&gPokenavOptions_Pal[0x20], PALTAG_OPTIONS_PINK},
     {&gPokenavOptions_Pal[0x30], PALTAG_OPTIONS_BEIGE},
     {&gPokenavOptions_Pal[0x40], PALTAG_OPTIONS_RED},
+    {&gPokenavOptions_Pal[0x50], PALTAG_OPTIONS_TEAL},
     {sMatchCallBlueLightPal, PALTAG_BLUE_LIGHT},
     {}
 };
@@ -228,6 +232,7 @@ static const u16 sOptionsLabelGfx_Cute[]      = {0x120, PALTAG_OPTIONS_PINK - PA
 static const u16 sOptionsLabelGfx_Smart[]     = {0x140, PALTAG_OPTIONS_DEFAULT - PALTAG_OPTIONS_START};
 static const u16 sOptionsLabelGfx_Tough[]     = {0x160, PALTAG_OPTIONS_DEFAULT - PALTAG_OPTIONS_START};
 static const u16 sOptionsLabelGfx_Cancel[]    = {0x180, PALTAG_OPTIONS_BEIGE - PALTAG_OPTIONS_START};
+static const u16 sOptionsLabelGfx_Radio[]     = {0x1A0, PALTAG_OPTIONS_TEAL - PALTAG_OPTIONS_START};
 
 struct
 {
@@ -241,6 +246,7 @@ struct
         .yStart = 42,
         .deltaY = 20,
         .gfx = {
+            sOptionsLabelGfx_Radio,
             sOptionsLabelGfx_RegionMap,
             sOptionsLabelGfx_Condition,
             sOptionsLabelGfx_SwitchOff
@@ -251,21 +257,10 @@ struct
         .yStart = 42,
         .deltaY = 20,
         .gfx = {
+            sOptionsLabelGfx_Radio,
             sOptionsLabelGfx_RegionMap,
             sOptionsLabelGfx_Condition,
             sOptionsLabelGfx_MatchCall,
-            sOptionsLabelGfx_SwitchOff
-        }
-    },
-    [POKENAV_MENU_TYPE_UNLOCK_MC_RIBBONS] =
-    {
-        .yStart = 42,
-        .deltaY = 20,
-        .gfx = {
-            sOptionsLabelGfx_RegionMap,
-            sOptionsLabelGfx_Condition,
-            sOptionsLabelGfx_MatchCall,
-            sOptionsLabelGfx_Ribbons,
             sOptionsLabelGfx_SwitchOff
         }
     },
@@ -276,6 +271,17 @@ struct
         .gfx = {
             sOptionsLabelGfx_Party,
             sOptionsLabelGfx_Search,
+            sOptionsLabelGfx_Cancel
+        }
+    },
+    [POKENAV_MENU_TYPE_CONDITION_RIBBONS] =
+    {
+        .yStart = 46,
+        .deltaY = 20,
+        .gfx = {
+            sOptionsLabelGfx_Party,
+            sOptionsLabelGfx_Search,
+            sOptionsLabelGfx_Ribbons,
             sOptionsLabelGfx_Cancel
         }
     },
@@ -323,13 +329,14 @@ static const u8 sText_CalendarYear[] = _("YEAR ");
 
 static const u8 *const sPageDescriptions[] =
 {
+    [POKENAV_MENUITEM_RADIO]                   = gText_TuneInToTheRadio,
     [POKENAV_MENUITEM_MAP]                     = gText_CheckMapOfHoenn,
     [POKENAV_MENUITEM_CONDITION]               = gText_CheckPokemonInDetail,
     [POKENAV_MENUITEM_MATCH_CALL]              = gText_CallRegisteredTrainer,
-    [POKENAV_MENUITEM_RIBBONS]                 = gText_CheckObtainedRibbons,
     [POKENAV_MENUITEM_SWITCH_OFF]              = gText_PutAwayPokenav,
     [POKENAV_MENUITEM_CONDITION_PARTY]         = gText_CheckPartyPokemonInDetail,
     [POKENAV_MENUITEM_CONDITION_SEARCH]        = gText_CheckAllPokemonInDetail,
+    [POKENAV_MENUITEM_CONDITION_RIBBONS]       = gText_CheckObtainedRibbons,
     [POKENAV_MENUITEM_CONDITION_CANCEL]        = gText_ReturnToPokenavMenu,
     [POKENAV_MENUITEM_CONDITION_SEARCH_COOL]   = gText_FindCoolPokemon,
     [POKENAV_MENUITEM_CONDITION_SEARCH_BEAUTY] = gText_FindBeautifulPokemon,
@@ -418,6 +425,13 @@ static const struct ScanlineEffectParams sPokenavMainMenuScanlineEffectParams =
     1,
     0
 };
+
+static bool32 IsConditionMenuType(s32 menuType)
+{
+    return menuType == POKENAV_MENU_TYPE_CONDITION
+        || menuType == POKENAV_MENU_TYPE_CONDITION_RIBBONS
+        || menuType == POKENAV_MENU_TYPE_CONDITION_SEARCH;
+}
 
 static bool32 AreAnyTrainerRematchesNearby(void)
 {
@@ -535,7 +549,7 @@ static u32 LoopedTask_OpenMenu(s32 state)
         DecompressAndCopyTileDataToVram(3, sPokenavBgDotsTiles, 0, 0, 0);
         DecompressAndCopyTileDataToVram(3, sPokenavBgDotsTilemap, 0, 0, 1);
         CopyPaletteIntoBufferUnfaded(sPokenavBgDotsPal, BG_PLTT_ID(3), sizeof(sPokenavBgDotsPal));
-        if (GetPokenavMenuType() == POKENAV_MENU_TYPE_CONDITION || GetPokenavMenuType() == POKENAV_MENU_TYPE_CONDITION_SEARCH)
+        if (IsConditionMenuType(GetPokenavMenuType()))
             ChangeBgDotsColorToPurple();
         return LT_INC_AND_PAUSE;
     case 3:
@@ -550,8 +564,7 @@ static u32 LoopedTask_OpenMenu(s32 state)
         return LT_INC_AND_CONTINUE;
     case 5:
         PrintCurrentOptionDescription();
-        if (GetPokenavMenuType() != POKENAV_MENU_TYPE_CONDITION
-         && GetPokenavMenuType() != POKENAV_MENU_TYPE_CONDITION_SEARCH)
+        if (!IsConditionMenuType(GetPokenavMenuType()))
             ShowCalendar();
         CreateMenuOptionSprites();
         CreateMatchCallBlueLightSprite();
@@ -577,13 +590,14 @@ static u32 LoopedTask_OpenMenu(s32 state)
         switch (GetPokenavMenuType())
         {
         case POKENAV_MENU_TYPE_CONDITION_SEARCH:
-            LoadLeftHeaderGfxForIndex(7);
+            LoadLeftHeaderGfxForIndex(POKENAV_GFX_SEARCH_MENU);
             // fallthrough
         case POKENAV_MENU_TYPE_CONDITION:
-            LoadLeftHeaderGfxForIndex(1);
+        case POKENAV_MENU_TYPE_CONDITION_RIBBONS:
+            LoadLeftHeaderGfxForIndex(POKENAV_GFX_CONDITION_MENU);
             break;
         default:
-            LoadLeftHeaderGfxForIndex(0);
+            LoadLeftHeaderGfxForIndex(POKENAV_GFX_MAIN_MENU);
             break;
         }
         return LT_INC_AND_PAUSE;
@@ -593,13 +607,14 @@ static u32 LoopedTask_OpenMenu(s32 state)
         switch (GetPokenavMenuType())
         {
         case POKENAV_MENU_TYPE_CONDITION_SEARCH:
-            ShowLeftHeaderGfx(7, FALSE, FALSE);
+            ShowLeftHeaderGfx(POKENAV_GFX_SEARCH_MENU, FALSE, FALSE);
             // fallthrough
         case POKENAV_MENU_TYPE_CONDITION:
-            ShowLeftHeaderGfx(1, FALSE, FALSE);
+        case POKENAV_MENU_TYPE_CONDITION_RIBBONS:
+            ShowLeftHeaderGfx(POKENAV_GFX_CONDITION_MENU, FALSE, FALSE);
             break;
         default:
-            ShowLeftHeaderGfx(0, FALSE, FALSE);
+            ShowLeftHeaderGfx(POKENAV_GFX_MAIN_MENU, FALSE, FALSE);
             break;
         }
         StartOptionAnimations_Enter();
@@ -651,12 +666,12 @@ static u32 LoopedTask_OpenConditionMenu(s32 state)
         if (AreLeftHeaderSpritesMoving())
             return LT_PAUSE;
         DrawCurrentMenuOptionLabels();
-        LoadLeftHeaderGfxForIndex(1);
+        LoadLeftHeaderGfxForIndex(POKENAV_GFX_CONDITION_MENU);
         HideCalendar();
         return LT_INC_AND_PAUSE;
     case 2:
         StartOptionAnimations_Enter();
-        ShowLeftHeaderGfx(1, FALSE, FALSE);
+        ShowLeftHeaderGfx(POKENAV_GFX_CONDITION_MENU, FALSE, FALSE);
         CreateBgDotPurplePalTask();
         PrintCurrentOptionDescription();
         return LT_INC_AND_PAUSE;
@@ -690,11 +705,11 @@ static u32 LoopedTask_ReturnToMainMenu(s32 state)
         if (AreLeftHeaderSpritesMoving())
             return LT_PAUSE;
         DrawCurrentMenuOptionLabels();
-        LoadLeftHeaderGfxForIndex(0);
+        LoadLeftHeaderGfxForIndex(POKENAV_GFX_MAIN_MENU);
         return LT_INC_AND_PAUSE;
     case 2:
         StartOptionAnimations_Enter();
-        ShowLeftHeaderGfx(0, FALSE, FALSE);
+        ShowLeftHeaderGfx(POKENAV_GFX_MAIN_MENU, FALSE, FALSE);
         CreateBgDotLightBluePalTask();
         PrintCurrentOptionDescription();
         ShowCalendar();
@@ -726,12 +741,12 @@ static u32 LoopedTask_OpenConditionSearchMenu(s32 state)
     case 1:
         if (AreMenuOptionSpritesMoving())
             return LT_PAUSE;
-        LoadLeftHeaderGfxForIndex(7);
+        LoadLeftHeaderGfxForIndex(POKENAV_GFX_SEARCH_MENU);
         DrawCurrentMenuOptionLabels();
         return LT_INC_AND_PAUSE;
     case 2:
         StartOptionAnimations_Enter();
-        ShowLeftHeaderGfx(7, FALSE, FALSE);
+        ShowLeftHeaderGfx(POKENAV_GFX_SEARCH_MENU, FALSE, FALSE);
         PrintCurrentOptionDescription();
         return LT_INC_AND_PAUSE;
     case 3:
@@ -831,6 +846,7 @@ static u32 LoopedTask_OpenPokenavFeature(s32 state)
             HideMainOrSubMenuLeftHeader(POKENAV_GFX_SEARCH_MENU, FALSE);
             // fallthrough
         case POKENAV_MENU_TYPE_CONDITION:
+        case POKENAV_MENU_TYPE_CONDITION_RIBBONS:
             HideMainOrSubMenuLeftHeader(POKENAV_GFX_CONDITION_MENU, FALSE);
             break;
         default:
@@ -873,6 +889,7 @@ static void FreeAndDestroyMainMenuSprites(void)
     FreeSpritePaletteByTag(PALTAG_OPTIONS_PINK);
     FreeSpritePaletteByTag(PALTAG_OPTIONS_BEIGE);
     FreeSpritePaletteByTag(PALTAG_OPTIONS_RED);
+    FreeSpritePaletteByTag(PALTAG_OPTIONS_TEAL);
     FreeSpritePaletteByTag(PALTAG_BLUE_LIGHT);
     DestroyMenuOptionSprites();
     DestroyRematchBlueLightSprite();
@@ -1294,7 +1311,7 @@ static void PrintCurrentOptionDescription(void)
     AddTextPrinterParameterized3(gfx->optionDescWindowId, FONT_NORMAL, (192 - width) / 2, 1, sOptionDescTextColors, 0, desc);
 }
 
-// Printed when Ribbons is selected if no PC/party mons have ribbons
+// Printed when Ribbons is selected in the Condition menu if no PC/party mons have ribbons
 // Can occur by obtaining a mon with a ribbon and then releasing all ribbon winners
 static void PrintNoRibbonWinners(void)
 {

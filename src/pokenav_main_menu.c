@@ -128,6 +128,7 @@ static const u8 *const sHelpBarTexts[HELPBAR_COUNT] =
     [HELPBAR_RIBBONS_MON_LIST]     = gText_PokenavRibbons_MonListButtons,
     [HELPBAR_RIBBONS_LIST]         = gText_PokenavRibbons_RibbonListButtons,
     [HELPBAR_RIBBONS_CHECK]        = gText_PokenavRibbons_RibbonCheckButtons,
+    [HELPBAR_RADIO]                = gText_PokenavRadio_Buttons,
 };
 
 static const u8 sHelpBarTextColors[3] =
@@ -215,6 +216,11 @@ static const struct CompressedSpriteSheet sMenuLeftHeaderSpriteSheets[] =
         .data = gPokenavLeftHeaderHoennMap_Gfx,
         .size = 0x40,
         .tag = 0
+    },
+    [POKENAV_GFX_RADIO_MENU] = {
+        .data = gPokenavLeftHeaderRadio_Gfx,
+        .size = 0x20,
+        .tag = 5
     }
 };
 

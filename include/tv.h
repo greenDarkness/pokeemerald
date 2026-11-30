@@ -63,6 +63,7 @@ void TryStartEarlyGameSwarm(void);
 bool8 GetPokedexSwarmCandidate(u16 index, u16 *species, const u16 **maps, u8 *numMaps, u8 *encounterType);
 void GetPokedexSwarmLevelRange(u16 index, u8 mapIndex, u8 *minLevel, u8 *maxLevel);
 bool8 IsCurrentMapInMassOutbreak(void);
+bool8 ReportOutbreakInPlayersRegion(void);
 void GetMassOutbreakLevelRange(u8 *minLevel, u8 *maxLevel);
 void TryStartEarlyGameSwarmKanto(void);
 void TryStartRandomMassOutbreakKanto(void);

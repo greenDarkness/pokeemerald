@@ -6,6 +6,7 @@
 #include "field_specials.h"
 #include "metatile_behavior.h"
 #include "overworld.h"
+#include "radio.h"
 #include "sound.h"
 #include "constants/map_types.h"
 #include "constants/songs.h"
@@ -984,8 +985,9 @@ void GetOnOffBike(u8 transitionFlags)
     else
     {
         SetPlayerAvatarTransitionFlags(transitionFlags);
-        Overworld_SetSavedMusic(MUS_CYCLING);
-        Overworld_ChangeMusicTo(MUS_CYCLING);
+        Overworld_SetSavedMusic(Radio_GetBikeSong());
+        if (!Radio_IsForced())
+            Overworld_ChangeMusicTo(Radio_GetBikeSong());
     }
 }
 

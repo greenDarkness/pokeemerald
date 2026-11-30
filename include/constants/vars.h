@@ -102,7 +102,7 @@
 #define VAR_PICKUP_STEP_COUNTER                          0x4052 // Steps since party Pokemon last rolled for a held item (see held_item_production.c)
 #define VAR_LAVARIDGE_TOWN_STATE                         0x4053
 #define VAR_CURRENT_SECRET_BASE                          0x4054 // was probably allocated for VAR_FALLARBOR_TOWN_STATE at one point
-#define VAR_UNUSED_0x4055                                0x4055 // Was VAR_POKERUS_DAY_COUNTER; old saves may hold a nonzero value
+#define VAR_RADIO_DIAL                                   0x4055 // The radio's dial: the selection it was left on and its AM/PM switch, see src/radio.c. Was VAR_POKERUS_DAY_COUNTER; old saves may hold another value
 #define VAR_SEASON                                       0x4056 // Calendar: current season (SEASON_SPRING..SEASON_WINTER). Was VAR_PACIFIDLOG_TOWN_STATE (Unused Var).
 #define VAR_PETALBURG_CITY_STATE                         0x4057
 #define VAR_SLATEPORT_CITY_STATE                         0x4058
@@ -112,7 +112,7 @@
 #define VAR_HERB_SHOP_MISSION                            0x405C // Petalburg Herb Shop: the current (or last) mission, see src/herb_shop.c. Was VAR_LILYCOVE_CITY_STATE (Unused Var).
 #define VAR_MOSSDEEP_CITY_STATE                          0x405D
 #define VAR_SOOTOPOLIS_CITY_STATE                        0x405E
-#define VAR_EVER_GRANDE_CITY_STATE                       0x405F // Unused Var
+#define VAR_RADIO_BIKE_SONG                              0x405F // The radio's BIKE mode: the song the Bike plays in place of its own, 0 if none (src/radio.c). Was VAR_EVER_GRANDE_CITY_STATE (Unused Var).
 #define VAR_ROUTE101_STATE                               0x4060
 #define VAR_NEWBARK_TOWN_STATE                           0x4061
 #define VAR_NEWBARKTOWN_LABSTATE                         0x4062

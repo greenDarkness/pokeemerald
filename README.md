@@ -1,6 +1,6 @@
 # Pokémon Emerald
 
-This is a quality of life hack for Pokemon Emerald. It is built from the pret decomilation of Pokemon Emerald linked below.
+This started out as a quality of life hack for Pokemon Emerald. It has evolved into something more. The project is built from the pret decomilation of Pokemon Emerald linked below.
 
 Special thanks to:
 
@@ -8,7 +8,7 @@ Sidohdon - Map Enhancements, trainers scaling, trainer teams, and more!
 
 The pret team for their disassembly  of Emerald, RS, and FRLG
 
-PokemonHnS-Development - The Johto Region, and Deoxys Attack/Defense Sprites
+PokemonHnS-Development - The Johto Region, and Deoxys Attack/Defense Sprites, the Radio
 
 fuddlesworth for their disassembly  of B2W2
 

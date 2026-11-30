@@ -3560,8 +3560,8 @@
 #define FLAG_ITEM_CELADON_LEFTOVERS                   (MOD_FLAGS_START + 0x571) //remove
 #define FLAG_HIDE_ROUTE14_EUSINE                      (MOD_FLAGS_START + 0x572)
 #define FLAG_HIDE_ROUTE14_SUICUNE                     (MOD_FLAGS_START + 0x573)
-#define FLAG_MOD_UNUSED_0x574                         (MOD_FLAGS_START + 0x574)
-#define FLAG_MOD_UNUSED_0x575                         (MOD_FLAGS_START + 0x575)
+#define FLAG_RADIO_FORCED                             (MOD_FLAGS_START + 0x574) // The radio's FORCED mode: it plays on through every location (src/radio.c)
+#define FLAG_RADIO_ON                                 (MOD_FLAGS_START + 0x575) // The radio is playing: its station's song is the saved music (src/radio.c)
 #define FLAG_MOD_UNUSED_0x576                         (MOD_FLAGS_START + 0x576)
 #define FLAG_MOD_UNUSED_0x577                         (MOD_FLAGS_START + 0x577)
 

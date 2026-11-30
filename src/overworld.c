@@ -46,6 +46,7 @@
 extern u8 sNewGameBirchSpeechMode;
 #include "palette.h"
 #include "play_time.h"
+#include "radio.h"
 #include "random.h"
 #include "roamer.h"
 #include "rotating_gate.h"
@@ -1242,6 +1243,14 @@ u16 GetLocationMusic(struct WarpData *warp)
         return Overworld_GetMapHeaderByGroupAndId(warp->mapGroup, warp->mapNum)->music;
 }
 
+// The radio in its FORCED mode takes the place of any music the Bike's or Surf's could
+static u16 GetForcedRadioMusic(u16 music)
+{
+    if (music != MUS_ABNORMAL_WEATHER && music != MUS_NONE && Radio_IsForced())
+        return gSaveBlock1Ptr->savedMusic;
+    return music;
+}
+
 u16 GetCurrLocationDefaultMusic(void)
 {
     u16 music;
@@ -1250,19 +1259,19 @@ u16 GetCurrLocationDefaultMusic(void)
     if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ROUTE111)
      && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE111)
      && GetSavedWeather() == WEATHER_SANDSTORM)
-        return MUS_DESERT;
+        return GetForcedRadioMusic(MUS_DESERT);
 
     music = GetLocationMusic(&gSaveBlock1Ptr->location);
     if (music != MUS_ROUTE118)
     {
-        return music;
+        return GetForcedRadioMusic(music);
     }
     else
     {
         if (gSaveBlock1Ptr->pos.x < 24)
-            return MUS_ROUTE110;
+            return GetForcedRadioMusic(MUS_ROUTE110);
         else
-            return MUS_ROUTE119;
+            return GetForcedRadioMusic(MUS_ROUTE119);
     }
 }
 
@@ -1271,15 +1280,15 @@ u16 GetWarpDestinationMusic(void)
     u16 music = GetLocationMusic(&sWarpDestination);
     if (music != MUS_ROUTE118)
     {
-        return music;
+        return GetForcedRadioMusic(music);
     }
     else
     {
         if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_MAUVILLE_CITY)
          && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_MAUVILLE_CITY))
-            return MUS_ROUTE110;
+            return GetForcedRadioMusic(MUS_ROUTE110);
         else
-            return MUS_ROUTE119;
+            return GetForcedRadioMusic(MUS_ROUTE119);
     }
 }
 
@@ -1311,11 +1320,18 @@ void Overworld_PlaySpecialMapMusic(void)
 // inside the tight while-loop).
 void Overworld_SetSavedMusic(u16 songNum)
 {
+    if (Radio_KeepSavedMusic())
+        return;
+    // (the Bike's song, whoever saves it: Route 110 does for the Cycling Road challenge)
+    if (songNum == MUS_CYCLING)
+        songNum = Radio_GetBikeSong();
     gSaveBlock1Ptr->savedMusic = songNum;
 }
 
 void Overworld_ClearSavedMusic(void)
 {
+    if (Radio_KeepSavedMusic())
+        return;
     gSaveBlock1Ptr->savedMusic = MUS_DUMMY;
 }
 
@@ -1327,9 +1343,11 @@ static void TransitionMapMusic(void)
         u16 currentMusic = GetCurrentMapMusic();
         if (newMusic != MUS_ABNORMAL_WEATHER && newMusic != MUS_NONE)
         {
-            if (currentMusic == MUS_UNDERWATER || currentMusic == MUS_SURF)
+            // (only where the player is in the water: the radio and the Bike can play these songs too)
+            if ((currentMusic == MUS_UNDERWATER || currentMusic == MUS_SURF)
+             && TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING | PLAYER_AVATAR_FLAG_UNDERWATER))
                 return;
-            if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING))
+            if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING) && !Radio_IsForced())
                 newMusic = MUS_SURF;
         }
         if (newMusic != currentMusic)

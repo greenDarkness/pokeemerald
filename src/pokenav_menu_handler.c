@@ -34,10 +34,10 @@ static void SetMenuInputHandler(struct Pokenav_Menu *);
 // Number of entries - 1 for that menu type
 static const u8 sLastCursorPositions[] =
 {
-    [POKENAV_MENU_TYPE_DEFAULT]           = 2,
-    [POKENAV_MENU_TYPE_UNLOCK_MC]         = 3,
-    [POKENAV_MENU_TYPE_UNLOCK_MC_RIBBONS] = 4,
+    [POKENAV_MENU_TYPE_DEFAULT]           = 3,
+    [POKENAV_MENU_TYPE_UNLOCK_MC]         = 4,
     [POKENAV_MENU_TYPE_CONDITION]         = 2,
+    [POKENAV_MENU_TYPE_CONDITION_RIBBONS] = 3,
     [POKENAV_MENU_TYPE_CONDITION_SEARCH]  = 5
 };
 
@@ -45,23 +45,17 @@ static const u8 sMenuItems[][MAX_POKENAV_MENUITEMS] =
 {
     [POKENAV_MENU_TYPE_DEFAULT] =
     {
+        POKENAV_MENUITEM_RADIO,
         POKENAV_MENUITEM_MAP,
         POKENAV_MENUITEM_CONDITION,
-        [2 ... MAX_POKENAV_MENUITEMS - 1] = POKENAV_MENUITEM_SWITCH_OFF
+        [3 ... MAX_POKENAV_MENUITEMS - 1] = POKENAV_MENUITEM_SWITCH_OFF
     },
     [POKENAV_MENU_TYPE_UNLOCK_MC] =
     {
+        POKENAV_MENUITEM_RADIO,
         POKENAV_MENUITEM_MAP,
         POKENAV_MENUITEM_CONDITION,
         POKENAV_MENUITEM_MATCH_CALL,
-        [3 ... MAX_POKENAV_MENUITEMS - 1] = POKENAV_MENUITEM_SWITCH_OFF
-    },
-    [POKENAV_MENU_TYPE_UNLOCK_MC_RIBBONS] =
-    {
-        POKENAV_MENUITEM_MAP,
-        POKENAV_MENUITEM_CONDITION,
-        POKENAV_MENUITEM_MATCH_CALL,
-        POKENAV_MENUITEM_RIBBONS,
         [4 ... MAX_POKENAV_MENUITEMS - 1] = POKENAV_MENUITEM_SWITCH_OFF
     },
     [POKENAV_MENU_TYPE_CONDITION] =
@@ -70,6 +64,14 @@ static const u8 sMenuItems[][MAX_POKENAV_MENUITEMS] =
         POKENAV_MENUITEM_CONDITION_SEARCH,
         POKENAV_MENUITEM_CONDITION_CANCEL,
         [3 ... MAX_POKENAV_MENUITEMS - 1] = POKENAV_MENUITEM_SWITCH_OFF
+    },
+    [POKENAV_MENU_TYPE_CONDITION_RIBBONS] =
+    {
+        POKENAV_MENUITEM_CONDITION_PARTY,
+        POKENAV_MENUITEM_CONDITION_SEARCH,
+        POKENAV_MENUITEM_CONDITION_RIBBONS,
+        POKENAV_MENUITEM_CONDITION_CANCEL,
+        [4 ... MAX_POKENAV_MENUITEMS - 1] = POKENAV_MENUITEM_SWITCH_OFF
     },
     [POKENAV_MENU_TYPE_CONDITION_SEARCH] =
     {
@@ -84,72 +86,73 @@ static const u8 sMenuItems[][MAX_POKENAV_MENUITEMS] =
 
 static u8 GetPokenavMainMenuType(void)
 {
-    u8 menuType = POKENAV_MENU_TYPE_DEFAULT;
-
     if (FlagGet(FLAG_ADDED_MATCH_CALL_TO_POKENAV))
+        return POKENAV_MENU_TYPE_UNLOCK_MC;
+    return POKENAV_MENU_TYPE_DEFAULT;
+}
+
+// RIBBONS joins the Condition menu once a ribbon has been won
+static u8 GetConditionMenuType(void)
+{
+    if (FlagGet(FLAG_SYS_RIBBON_GET))
+        return POKENAV_MENU_TYPE_CONDITION_RIBBONS;
+    return POKENAV_MENU_TYPE_CONDITION;
+}
+
+// Puts the cursor on an entry of the current menu (on the first one if it isn't there)
+static void SetCursorOnMenuItem(struct Pokenav_Menu *menu, u32 menuItem)
+{
+    s32 i;
+
+    menu->cursorPos = 0;
+    for (i = 0; i <= sLastCursorPositions[menu->menuType]; i++)
     {
-        menuType = POKENAV_MENU_TYPE_UNLOCK_MC;
-
-        if (FlagGet(FLAG_SYS_RIBBON_GET))
-            menuType = POKENAV_MENU_TYPE_UNLOCK_MC_RIBBONS;
+        if (sMenuItems[menu->menuType][i] == menuItem)
+        {
+            menu->cursorPos = i;
+            break;
+        }
     }
+    menu->currMenuItem = sMenuItems[menu->menuType][menu->cursorPos];
+}
 
-    return menuType;
+static bool32 InitMenu(u32 menuType, u32 menuItem)
+{
+    struct Pokenav_Menu *menu = AllocSubstruct(POKENAV_SUBSTRUCT_MAIN_MENU_HANDLER, sizeof(struct Pokenav_Menu));
+    if (!menu)
+        return FALSE;
+
+    menu->menuType = menuType;
+    SetCursorOnMenuItem(menu, menuItem);
+    menu->helpBarIndex = HELPBAR_NONE;
+    SetMenuInputHandler(menu);
+    return TRUE;
 }
 
 bool32 PokenavCallback_Init_MainMenuCursorOnMap(void)
 {
-    struct Pokenav_Menu *menu = AllocSubstruct(POKENAV_SUBSTRUCT_MAIN_MENU_HANDLER, sizeof(struct Pokenav_Menu));
-    if (!menu)
-        return FALSE;
-
-    menu->menuType = GetPokenavMainMenuType();
-    menu->cursorPos = POKENAV_MENUITEM_MAP;
-    menu->currMenuItem = POKENAV_MENUITEM_MAP;
-    menu->helpBarIndex = HELPBAR_NONE;
-    SetMenuInputHandler(menu);
-    return TRUE;
+    return InitMenu(GetPokenavMainMenuType(), POKENAV_MENUITEM_MAP);
 }
 
 bool32 PokenavCallback_Init_MainMenuCursorOnMatchCall(void)
 {
-    struct Pokenav_Menu *menu = AllocSubstruct(POKENAV_SUBSTRUCT_MAIN_MENU_HANDLER, sizeof(struct Pokenav_Menu));
-    if (!menu)
-        return FALSE;
-
-    menu->menuType = GetPokenavMainMenuType();
-    menu->cursorPos = POKENAV_MENUITEM_MATCH_CALL;
-    menu->currMenuItem = POKENAV_MENUITEM_MATCH_CALL;
-    menu->helpBarIndex = HELPBAR_NONE;
-    SetMenuInputHandler(menu);
-    return TRUE;
+    return InitMenu(GetPokenavMainMenuType(), POKENAV_MENUITEM_MATCH_CALL);
 }
 
-bool32 PokenavCallback_Init_MainMenuCursorOnRibbons(void)
+// RADIO is the first entry, so this is also how the menu opens
+bool32 PokenavCallback_Init_MainMenuCursorOnRadio(void)
 {
-    struct Pokenav_Menu *menu = AllocSubstruct(POKENAV_SUBSTRUCT_MAIN_MENU_HANDLER, sizeof(struct Pokenav_Menu));
-    if (!menu)
-        return FALSE;
-
-    menu->menuType = GetPokenavMainMenuType();
-    menu->cursorPos = POKENAV_MENUITEM_RIBBONS;
-    menu->currMenuItem = POKENAV_MENUITEM_RIBBONS;
-    SetMenuInputHandler(menu);
-    return TRUE;
+    return InitMenu(GetPokenavMainMenuType(), POKENAV_MENUITEM_RADIO);
 }
 
 bool32 PokenavCallback_Init_ConditionMenu(void)
 {
-    struct Pokenav_Menu *menu = AllocSubstruct(POKENAV_SUBSTRUCT_MAIN_MENU_HANDLER, sizeof(struct Pokenav_Menu));
-    if (!menu)
-        return FALSE;
+    return InitMenu(GetConditionMenuType(), POKENAV_MENUITEM_CONDITION_PARTY);
+}
 
-    menu->menuType = POKENAV_MENU_TYPE_CONDITION;
-    menu->cursorPos = 0;   //party
-    menu->currMenuItem = POKENAV_MENUITEM_CONDITION_PARTY;
-    menu->helpBarIndex = HELPBAR_NONE;
-    SetMenuInputHandler(menu);
-    return TRUE;
+bool32 PokenavCallback_Init_ConditionMenuCursorOnRibbons(void)
+{
+    return InitMenu(GetConditionMenuType(), POKENAV_MENUITEM_CONDITION_RIBBONS);
 }
 
 bool32 PokenavCallback_Init_ConditionSearchMenu(void)
@@ -174,10 +177,10 @@ static void SetMenuInputHandler(struct Pokenav_Menu *menu)
         SetPokenavMode(POKENAV_MODE_NORMAL);
         // fallthrough
     case POKENAV_MENU_TYPE_UNLOCK_MC:
-    case POKENAV_MENU_TYPE_UNLOCK_MC_RIBBONS:
         menu->callback = GetMainMenuInputHandler();
         break;
     case POKENAV_MENU_TYPE_CONDITION:
+    case POKENAV_MENU_TYPE_CONDITION_RIBBONS:
         menu->callback = HandleConditionMenuInput;
         break;
     case POKENAV_MENU_TYPE_CONDITION_SEARCH:
@@ -220,32 +223,23 @@ static u32 HandleMainMenuInput(struct Pokenav_Menu *menu)
     {
         switch (sMenuItems[menu->menuType][menu->cursorPos])
         {
+        case POKENAV_MENUITEM_RADIO:
+            menu->helpBarIndex = HELPBAR_RADIO;
+            SetMenuIdAndCB(menu, POKENAV_RADIO);
+            return POKENAV_MENU_FUNC_OPEN_FEATURE;
         case POKENAV_MENUITEM_MAP:
             menu->helpBarIndex = gSaveBlock2Ptr->regionMapZoom ? HELPBAR_MAP_ZOOMED_IN : HELPBAR_MAP_ZOOMED_OUT;
             SetMenuIdAndCB(menu, POKENAV_REGION_MAP);
             return POKENAV_MENU_FUNC_OPEN_FEATURE;
         case POKENAV_MENUITEM_CONDITION:
-            menu->menuType = POKENAV_MENU_TYPE_CONDITION;
-            menu->cursorPos = 0;
-            menu->currMenuItem = sMenuItems[POKENAV_MENU_TYPE_CONDITION][0];
+            menu->menuType = GetConditionMenuType();
+            SetCursorOnMenuItem(menu, POKENAV_MENUITEM_CONDITION_PARTY);
             menu->callback = HandleConditionMenuInput;
             return POKENAV_MENU_FUNC_OPEN_CONDITION;
         case POKENAV_MENUITEM_MATCH_CALL:
             menu->helpBarIndex = HELPBAR_MC_TRAINER_LIST;
             SetMenuIdAndCB(menu, POKENAV_MATCH_CALL);
             return POKENAV_MENU_FUNC_OPEN_FEATURE;
-        case POKENAV_MENUITEM_RIBBONS:
-            if (CanViewRibbonsMenu())
-            {
-                menu->helpBarIndex = HELPBAR_RIBBONS_MON_LIST;
-                SetMenuIdAndCB(menu, POKENAV_RIBBONS_MON_LIST);
-                return POKENAV_MENU_FUNC_OPEN_FEATURE;
-            }
-            else
-            {
-                menu->callback = HandleCantOpenRibbonsInput;
-                return POKENAV_MENU_FUNC_NO_RIBBON_WINNERS;
-            }
         case POKENAV_MENUITEM_SWITCH_OFF:
             return POKENAV_MENU_FUNC_EXIT;
         }
@@ -319,19 +313,19 @@ static u32 HandleMainMenuInputEndTutorial(struct Pokenav_Menu *menu)
     return POKENAV_MENU_FUNC_NONE;
 }
 
-// Handles input after selecting Ribbons when there are no ribbon winners left
+// Handles input after selecting Ribbons in the Condition menu when there are no ribbon winners left
 // Selecting it again just reprints the Ribbon description to replace the "No Ribbon winners" message
 static u32 HandleCantOpenRibbonsInput(struct Pokenav_Menu *menu)
 {
     if (UpdateMenuCursorPos(menu))
     {
-        menu->callback = GetMainMenuInputHandler();
+        menu->callback = HandleConditionMenuInput;
         return POKENAV_MENU_FUNC_MOVE_CURSOR;
     }
 
     if (JOY_NEW(A_BUTTON | B_BUTTON))
     {
-        menu->callback = GetMainMenuInputHandler();
+        menu->callback = HandleConditionMenuInput;
         return POKENAV_MENU_FUNC_RESHOW_DESCRIPTION;
     }
 
@@ -357,6 +351,18 @@ static u32 HandleConditionMenuInput(struct Pokenav_Menu *menu)
             menu->helpBarIndex = 0;
             SetMenuIdAndCB(menu, POKENAV_CONDITION_GRAPH_PARTY);
             return POKENAV_MENU_FUNC_OPEN_FEATURE;
+        case POKENAV_MENUITEM_CONDITION_RIBBONS:
+            if (CanViewRibbonsMenu())
+            {
+                menu->helpBarIndex = HELPBAR_RIBBONS_MON_LIST;
+                SetMenuIdAndCB(menu, POKENAV_RIBBONS_MON_LIST);
+                return POKENAV_MENU_FUNC_OPEN_FEATURE;
+            }
+            else
+            {
+                menu->callback = HandleCantOpenRibbonsInput;
+                return POKENAV_MENU_FUNC_NO_RIBBON_WINNERS;
+            }
         case POKENAV_MENUITEM_CONDITION_CANCEL:
             PlaySE(SE_SELECT);
             ReturnToMainMenu(menu);
@@ -448,16 +454,14 @@ static u32 GetMenuId(struct Pokenav_Menu *menu)
 static void ReturnToMainMenu(struct Pokenav_Menu *menu)
 {
     menu->menuType = GetPokenavMainMenuType();
-    menu->cursorPos = 1;
-    menu->currMenuItem = sMenuItems[menu->menuType][menu->cursorPos];
+    SetCursorOnMenuItem(menu, POKENAV_MENUITEM_CONDITION);
     menu->callback = HandleMainMenuInput;
 }
 
 static void ReturnToConditionMenu(struct Pokenav_Menu *menu)
 {
-    menu->menuType = POKENAV_MENU_TYPE_CONDITION;
-    menu->cursorPos = 1;
-    menu->currMenuItem = sMenuItems[POKENAV_MENU_TYPE_CONDITION][1];
+    menu->menuType = GetConditionMenuType();
+    SetCursorOnMenuItem(menu, POKENAV_MENUITEM_CONDITION_SEARCH);
     menu->callback = HandleConditionMenuInput;
 }
 

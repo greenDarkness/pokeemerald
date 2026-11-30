@@ -332,6 +332,8 @@ SECTIONS {
         src/pokenav_conditions_search_results.o(.text);
         src/pokenav_ribbons_list.o(.text);
         src/pokenav_ribbons_summary.o(.text);
+        src/pokenav_radio.o(.text);
+        src/radio.o(.text);
         src/pokenav_match_call_data.o(.text);
         src/menu_specialized.o(.text);
         src/ereader_helpers.o(.text);
@@ -694,6 +696,8 @@ SECTIONS {
         src/pokenav_conditions_search_results.o(.rodata);
         src/pokenav_ribbons_list.o(.rodata);
         src/pokenav_ribbons_summary.o(.rodata);
+        src/pokenav_radio.o(.rodata);
+        src/radio.o(.rodata);
         src/pokenav_match_call_data.o(.rodata);
         src/menu_specialized.o(.rodata);
         src/ereader_helpers.o(.rodata);
@@ -1286,6 +1290,12 @@ SECTIONS {
         sound/songs/midi/mus_hg_route47.o(.rodata);
         sound/songs/midi/mus_hg_safari_zone_gate.o(.rodata);
         sound/songs/midi/mus_hg_safari_zone.o(.rodata);
+        sound/songs/midi/mus_hg_radio_oak.o(.rodata);
+        sound/songs/midi/mus_hg_radio_rocket.o(.rodata);
+        sound/songs/midi/mus_hg_radio_unown.o(.rodata);
+        sound/songs/midi/mus_hg_radio_poke_flute.o(.rodata);
+        sound/songs/midi/mus_hg_radio_route101.o(.rodata);
+        sound/songs/midi/mus_hg_radio_march.o(.rodata);
         /* NIGHT_MUSIC_BEGIN (made by tech/night_music.py) */
         sound/songs/midi/mus_vs_wild_night.o(.rodata);
         sound/songs/midi/mus_rg_vs_wild_night.o(.rodata);

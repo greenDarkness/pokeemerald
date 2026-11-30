@@ -146,6 +146,9 @@ static void TryPutPokemonTodayFailedOnTheAir(void);
 void TryStartRandomMassOutbreak(void);
 static void TryPutRandomPokeNewsOnAir(void);
 static void ForceStartRandomMassOutbreak(void);
+static void StartMassOutbreakOfShow(const TVShow *show);
+u8 GetActiveMassOutbreakShowIdx(void);
+static void CleanUpOutbreakShows(void);
 static void CountEarlyGameSwarm(const TVShow *show);
 static void SortPurchasesByQuantity(void);
 static void UpdateTimeBeforeMassOutbreak(u16);
@@ -607,6 +610,36 @@ static bool8 IsKantoOutbreakLocation(u8 mapNum, u8 mapGroup)
 static bool8 IsPlayerInKanto(void)
 {
     return GetPlayerFlyRegion() != FLYREGION_HOENN;
+}
+
+// The radio's swarm report: the swarm of the player's region as the TVs there report it, where it
+// is into gStringVar1 and the Pokemon into gStringVar2. FALSE if there's none.
+// A swarm that has only been announced starts with its report, here as on TV.
+bool8 ReportOutbreakInPlayersRegion(void)
+{
+    u8 showIdx;
+    TVShow *show;
+
+    if (gSaveBlock1Ptr->outbreakPokemonSpecies != SPECIES_NONE
+     && IsKantoOutbreakLocation(gSaveBlock1Ptr->outbreakLocationMapNum,
+                                gSaveBlock1Ptr->outbreakLocationMapGroup) == IsPlayerInKanto())
+    {
+        BufferOutbreakReport(gSaveBlock1Ptr->outbreakPokemonSpecies, gSaveBlock1Ptr->outbreakLocationMapNum,
+                             gSaveBlock1Ptr->outbreakLocationMapGroup, gSaveBlock1Ptr->outbreakEncounterType);
+        return TRUE;
+    }
+
+    showIdx = GetActiveMassOutbreakShowIdx();
+    if (showIdx == 0xFF)
+        return FALSE;
+
+    show = &gSaveBlock1Ptr->tvShows[showIdx];
+    BufferOutbreakReport(show->massOutbreak.species, show->massOutbreak.locationMapNum,
+                         show->massOutbreak.locationMapGroup, show->massOutbreak.encounterType);
+    show->massOutbreak.active = FALSE;
+    StartMassOutbreakOfShow(show);
+    CleanUpOutbreakShows();
+    return TRUE;
 }
 
 // Returns TRUE if the given mass-outbreak TV record is for a region different
@@ -2033,7 +2066,11 @@ void PutNameRaterShowOnTheAir(void)
 
 void StartMassOutbreak(void)
 {
-    TVShow *show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    StartMassOutbreakOfShow(&gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004]);
+}
+
+static void StartMassOutbreakOfShow(const TVShow *show)
+{
     gSaveBlock1Ptr->outbreakPokemonSpecies = show->massOutbreak.species;
     gSaveBlock1Ptr->outbreakLocationMapNum = show->massOutbreak.locationMapNum;
     gSaveBlock1Ptr->outbreakLocationMapGroup = show->massOutbreak.locationMapGroup;

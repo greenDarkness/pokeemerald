@@ -660,6 +660,14 @@ gSongTable::
 	song mus_hg_safari_zone_gate, MUSIC_PLAYER_BGM, 0
 	song mus_hg_safari_zone, MUSIC_PLAYER_BGM, 0
 
+@ The PokeNav's radio (src/radio.c)
+	song mus_hg_radio_oak, MUSIC_PLAYER_BGM, 0
+	song mus_hg_radio_rocket, MUSIC_PLAYER_BGM, 0
+	song mus_hg_radio_unown, MUSIC_PLAYER_BGM, 0
+	song mus_hg_radio_poke_flute, MUSIC_PLAYER_BGM, 0
+	song mus_hg_radio_route101, MUSIC_PLAYER_BGM, 0
+	song mus_hg_radio_march, MUSIC_PLAYER_BGM, 0
+
 @ NIGHT_MUSIC_BEGIN: the night versions of Hoenn's and Kanto's songs (made by tech/night_music.py)
 	song mus_vs_wild_night, MUSIC_PLAYER_BGM, 0
 	song mus_rg_vs_wild_night, MUSIC_PLAYER_BGM, 0

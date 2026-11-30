@@ -6,6 +6,7 @@
 #include "main.h"
 #include "pokemon.h"
 #include "overworld.h"
+#include "radio.h"
 #include "constants/songs.h"
 #include "task.h"
 #include "data/night_music.h"
@@ -130,8 +131,13 @@ static u16 GetNightMusic(u16 songNum)
 // as it starts playing. A song started with PlayBGM stays as it is.
 u16 GetTimeOfDayMusic(u16 songNum)
 {
-    if (GetNightMusic(songNum) != songNum && GetCurrentTimeOfDay() == TIME_OF_DAY_NIGHT)
-        return GetNightMusic(songNum);
+    u16 night = GetNightMusic(songNum);
+
+    if (night == songNum)
+        return songNum;
+    // (the radio plays its song as its AM/PM switch is set instead, whatever the time is)
+    if (Radio_IsPlayingSong(songNum) ? Radio_IsNightBand() : GetCurrentTimeOfDay() == TIME_OF_DAY_NIGHT)
+        return night;
     return songNum;
 }
 

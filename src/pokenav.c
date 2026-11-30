@@ -49,11 +49,11 @@ static void Task_RunLoopedTask(u8);
 static void Task_Pokenav(u8);
 static void CB2_InitPokenavForTutorial(void);
 
-const struct PokenavCallbacks PokenavMenuCallbacks[15] =
+const struct PokenavCallbacks PokenavMenuCallbacks[POKENAV_MENU_IDS_END - POKENAV_MENU_IDS_START] =
 {
     [POKENAV_MAIN_MENU - POKENAV_MENU_IDS_START] =
     {
-        .init = PokenavCallback_Init_MainMenuCursorOnMap,
+        .init = PokenavCallback_Init_MainMenuCursorOnRadio,
         .callback = GetMenuHandlerCallback,
         .open = OpenPokenavMenuInitial,
         .createLoopTask = CreateMenuHandlerLoopedTask,
@@ -101,9 +101,9 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .free1 = FreeMenuHandlerSubstruct1,
         .free2 = FreeMenuHandlerSubstruct2,
     },
-    [POKENAV_MAIN_MENU_CURSOR_ON_RIBBONS - POKENAV_MENU_IDS_START] =
+    [POKENAV_CONDITION_MENU_CURSOR_ON_RIBBONS - POKENAV_MENU_IDS_START] =
     {
-        .init = PokenavCallback_Init_MainMenuCursorOnRibbons,
+        .init = PokenavCallback_Init_ConditionMenuCursorOnRibbons,
         .callback = GetMenuHandlerCallback,
         .open = OpenPokenavMenuNotInitial,
         .createLoopTask = CreateMenuHandlerLoopedTask,
@@ -200,6 +200,26 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .isLoopTaskActive = IsRibbonsMonListLoopedTaskActive,
         .free1 = FreeRibbonsMonList,
         .free2 = FreeRibbonsMonMenu,
+    },
+    [POKENAV_MAIN_MENU_CURSOR_ON_RADIO - POKENAV_MENU_IDS_START] =
+    {
+        .init = PokenavCallback_Init_MainMenuCursorOnRadio,
+        .callback = GetMenuHandlerCallback,
+        .open = OpenPokenavMenuNotInitial,
+        .createLoopTask = CreateMenuHandlerLoopedTask,
+        .isLoopTaskActive = IsMenuHandlerLoopedTaskActive,
+        .free1 = FreeMenuHandlerSubstruct1,
+        .free2 = FreeMenuHandlerSubstruct2,
+    },
+    [POKENAV_RADIO - POKENAV_MENU_IDS_START] =
+    {
+        .init = PokenavCallback_Init_Radio,
+        .callback = GetRadioCallback,
+        .open = OpenPokenavRadio,
+        .createLoopTask = CreateRadioLoopedTask,
+        .isLoopTaskActive = IsRadioLoopedTaskActive,
+        .free1 = FreeRadioSubstruct1,
+        .free2 = FreeRadioSubstruct2,
     },
 };
 

@@ -378,7 +378,7 @@ static u32 LoopedTask_OpenMatchCall(s32 state)
         ShowBg(3);
         ShowBg(1);
         AllocMatchCallSprites();
-        LoadLeftHeaderGfxForIndex(3);
+        LoadLeftHeaderGfxForIndex(POKENAV_GFX_MATCH_CALL_MENU);
         ShowLeftHeaderGfx(POKENAV_GFX_MATCH_CALL_MENU, TRUE, FALSE);
         PokenavFadeScreen(POKENAV_FADE_FROM_BLACK);
         return LT_INC_AND_PAUSE;
