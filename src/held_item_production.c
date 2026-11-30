@@ -66,11 +66,11 @@ static const struct ItemProducer sItemProducers[] =
         .rareItem = ITEM_BIG_PEARL,
         .odds =
         {
-            [AFTER_BATTLE_WON]          = ODDS(10, 5),
-            [AFTER_BATTLE_FLED]         = ODDS(5, 1),
-            [WHILE_WALKING]             = ODDS(5, 1),
-            [AFTER_PYRAMID_BATTLE_WON]  = ODDS(10, 5),
-            [AFTER_PYRAMID_BATTLE_FLED] = ODDS(5, 1),
+            [AFTER_BATTLE_WON]          = ODDS(5, 1),
+            [AFTER_BATTLE_FLED]         = ODDS(1, 1),
+            [WHILE_WALKING]             = ODDS(1, 1),
+            [AFTER_PYRAMID_BATTLE_WON]  = ODDS(5, 1),
+            [AFTER_PYRAMID_BATTLE_FLED] = ODDS(1, 1),
         },
     },
 
@@ -81,11 +81,11 @@ static const struct ItemProducer sItemProducers[] =
         .rareItem = ITEM_STAR_PIECE,
         .odds =
         {
-            [AFTER_BATTLE_WON]          = ODDS(10, 5),
-            [AFTER_BATTLE_FLED]         = ODDS(5, 1),
-            [WHILE_WALKING]             = ODDS(5, 1),
-            [AFTER_PYRAMID_BATTLE_WON]  = ODDS(10, 5),
-            [AFTER_PYRAMID_BATTLE_FLED] = ODDS(5, 1),
+            [AFTER_BATTLE_WON]          = ODDS(5, 1),
+            [AFTER_BATTLE_FLED]         = ODDS(1, 1),
+            [WHILE_WALKING]             = ODDS(1, 1),
+            [AFTER_PYRAMID_BATTLE_WON]  = ODDS(5, 1),
+            [AFTER_PYRAMID_BATTLE_FLED] = ODDS(1, 1),
         },
     },
 
@@ -124,11 +124,11 @@ static const struct ItemProducer sItemProducers[] =
         .usesPickupTables = TRUE,
         .odds =
         {
-            [AFTER_BATTLE_WON]          = ODDS(10, 0),
-            [AFTER_BATTLE_FLED]         = ODDS(5, 0),
-            [WHILE_WALKING]             = ODDS(1, 0),
-            [AFTER_PYRAMID_BATTLE_WON]  = ODDS(10, 0),
-            [AFTER_PYRAMID_BATTLE_FLED] = ODDS(5, 0),
+            [AFTER_BATTLE_WON]          = ODDS(5, 1),
+            [AFTER_BATTLE_FLED]         = ODDS(1, 1),
+            [WHILE_WALKING]             = ODDS(1, 1),
+            [AFTER_PYRAMID_BATTLE_WON]  = ODDS(5, 1),
+            [AFTER_PYRAMID_BATTLE_FLED] = ODDS(1, 1),
         },
     },
 
@@ -139,11 +139,11 @@ static const struct ItemProducer sItemProducers[] =
         .rareItem = ITEM_BIG_MUSHROOM,
         .odds =
         {
-            [AFTER_BATTLE_WON]          = ODDS(10, 5),
-            [AFTER_BATTLE_FLED]         = ODDS(5, 1),
-            [WHILE_WALKING]             = ODDS(5, 1),
-            [AFTER_PYRAMID_BATTLE_WON]  = ODDS(10, 5),
-            [AFTER_PYRAMID_BATTLE_FLED] = ODDS(5, 1),
+            [AFTER_BATTLE_WON]          = ODDS(5, 1),
+            [AFTER_BATTLE_FLED]         = ODDS(1, 1),
+            [WHILE_WALKING]             = ODDS(1, 1),
+            [AFTER_PYRAMID_BATTLE_WON]  = ODDS(5, 1),
+            [AFTER_PYRAMID_BATTLE_FLED] = ODDS(1, 1),
         },
     },
 };
