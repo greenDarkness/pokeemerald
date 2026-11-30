@@ -2631,9 +2631,12 @@ static void SafariTextIntoHealthboxObject(void *dest, u8 *windowTileData, u32 wi
 // Condition Display (Single Battles Only)
 // ============================================
 // Shows each battler's stat stages and conditions as small badges, like Pokemon Showdown does
-// by its HP bars: "Atk+2", "Confused", "Reflect". START on the action menu shows or hides them.
+// by its HP bars: "Atk+2", "Confused", "Reflect 4". START on the action menu shows or hides them.
 // The opponent's badges go above its healthbox. The player's go below that healthbox, over
-// the player's own Pokemon.
+// the player's own Pokemon. The weather's badge goes at the top right of the screen.
+//
+// An effect that lasts a set number of turns has in its badge how many it has left, the turn
+// under way included. One that lasts a number of turns picked at random, like Encore, doesn't.
 //
 // A battler's badges are drawn with the font in graphics/battle_interface/condition_font.png
 // onto one canvas of sprites. Every frame the canvas compares what the battler has with what
@@ -2653,6 +2656,9 @@ static void SafariTextIntoHealthboxObject(void *dest, u8 *windowTileData, u32 wi
 // In wild battles the last used ball's window is where the player's badges would start
 #define CONDITION_LAST_BALL_INDENT    20
 
+#define WEATHER_BADGE_RIGHT           239
+#define WEATHER_BADGE_Y               1
+
 // Palette indexes of the badges' fill colors. Each is followed by its outline color.
 enum
 {
@@ -2662,6 +2668,8 @@ enum
     CONDITION_COLOR_BLUE   = 6,
     CONDITION_COLOR_GOLD   = 8,
     CONDITION_COLOR_GRAY   = 10,
+    CONDITION_COLOR_ORANGE = 12,
+    CONDITION_COLOR_CYAN   = 14,
 };
 
 // Where a condition is a flag
@@ -2670,7 +2678,6 @@ enum
     CONDITION_SOURCE_OTHER, // See GetOtherConditionValue
     CONDITION_SOURCE_STATUS2,
     CONDITION_SOURCE_STATUS3,
-    CONDITION_SOURCE_SIDE_STATUS,
     CONDITION_SOURCE_COUNT
 };
 
@@ -2740,7 +2747,6 @@ struct ConditionInfo
 
 #define STATUS2 CONDITION_SOURCE_STATUS2
 #define STATUS3 CONDITION_SOURCE_STATUS3
-#define SIDE    CONDITION_SOURCE_SIDE_STATUS
 #define OTHER   CONDITION_SOURCE_OTHER
 
 static const struct ConditionInfo sConditionInfo[CONDITION_COUNT] =
@@ -2758,28 +2764,28 @@ static const struct ConditionInfo sConditionInfo[CONDITION_COUNT] =
     [CONDITION_CURSED]       = {"Cursed",       CONDITION_COLOR_RED,    STATUS2, FALSE, STATUS2_CURSED},
     [CONDITION_NIGHTMARE]    = {"Nightmare",    CONDITION_COLOR_RED,    STATUS2, FALSE, STATUS2_NIGHTMARE},
     [CONDITION_PERISH_SONG]  = {"Perish",       CONDITION_COLOR_RED,    OTHER,   TRUE},
-    [CONDITION_DROWSY]       = {"Drowsy",       CONDITION_COLOR_RED,    STATUS3, FALSE, STATUS3_YAWN},
+    [CONDITION_DROWSY]       = {"Drowsy",       CONDITION_COLOR_RED,    OTHER,   TRUE},
     [CONDITION_TRAPPED]      = {"Trapped",      CONDITION_COLOR_RED,    STATUS2, FALSE, STATUS2_ESCAPE_PREVENTION},
     [CONDITION_BOUND]        = {"Bound",        CONDITION_COLOR_RED,    STATUS2, FALSE, STATUS2_WRAPPED},
-    [CONDITION_TAUNT]        = {"Taunt",        CONDITION_COLOR_RED},
+    [CONDITION_TAUNT]        = {"Taunt",        CONDITION_COLOR_RED,    OTHER,   TRUE},
     [CONDITION_TORMENT]      = {"Torment",      CONDITION_COLOR_RED,    STATUS2, FALSE, STATUS2_TORMENT},
     [CONDITION_ENCORE]       = {"Encore",       CONDITION_COLOR_RED},
     [CONDITION_DISABLE]      = {"Disable",      CONDITION_COLOR_RED},
     [CONDITION_FORESIGHT]    = {"Foresight",    CONDITION_COLOR_RED,    STATUS2, FALSE, STATUS2_FORESIGHT},
-    [CONDITION_LOCK_ON]      = {"Lock-On",      CONDITION_COLOR_RED,    STATUS3, FALSE, STATUS3_ALWAYS_HITS},
+    [CONDITION_LOCK_ON]      = {"Lock-On",      CONDITION_COLOR_RED,    OTHER,   TRUE},
     [CONDITION_RECHARGE]     = {"Recharge",     CONDITION_COLOR_RED,    STATUS2, FALSE, STATUS2_RECHARGE},
-    [CONDITION_FUTURE_SIGHT] = {"Future Sight", CONDITION_COLOR_RED},
-    [CONDITION_DOOM_DESIRE]  = {"Doom Desire",  CONDITION_COLOR_RED},
+    [CONDITION_FUTURE_SIGHT] = {"Future Sight", CONDITION_COLOR_RED,    OTHER,   TRUE},
+    [CONDITION_DOOM_DESIRE]  = {"Doom Desire",  CONDITION_COLOR_RED,    OTHER,   TRUE},
     [CONDITION_SUBSTITUTE]   = {"Sub",          CONDITION_COLOR_GREEN,  STATUS2, FALSE, STATUS2_SUBSTITUTE},
     [CONDITION_FOCUS_ENERGY] = {"Focus",        CONDITION_COLOR_GREEN,  STATUS2, FALSE, STATUS2_FOCUS_ENERGY},
     [CONDITION_INGRAIN]      = {"Ingrain",      CONDITION_COLOR_GREEN,  STATUS3, FALSE, STATUS3_ROOTED},
-    [CONDITION_CHARGE]       = {"Charge",       CONDITION_COLOR_GREEN,  STATUS3, FALSE, STATUS3_CHARGED_UP},
+    [CONDITION_CHARGE]       = {"Charge",       CONDITION_COLOR_GREEN,  OTHER,   TRUE},
     [CONDITION_STOCKPILE]    = {"Stock",        CONDITION_COLOR_GREEN,  OTHER,   TRUE},
     [CONDITION_FLASH_FIRE]   = {"Flash Fire",   CONDITION_COLOR_GREEN},
     [CONDITION_PROTECT]      = {"Protect",      CONDITION_COLOR_GREEN},
     [CONDITION_ENDURE]       = {"Endure",       CONDITION_COLOR_GREEN},
-    [CONDITION_WISH]         = {"Wish",         CONDITION_COLOR_GREEN},
-    [CONDITION_BIDE]         = {"Bide",         CONDITION_COLOR_GRAY,   STATUS2, FALSE, STATUS2_BIDE},
+    [CONDITION_WISH]         = {"Wish",         CONDITION_COLOR_GREEN,  OTHER,   TRUE},
+    [CONDITION_BIDE]         = {"Bide",         CONDITION_COLOR_GRAY,   OTHER,   TRUE},
     [CONDITION_UPROAR]       = {"Uproar",       CONDITION_COLOR_GRAY,   STATUS2, FALSE, STATUS2_UPROAR},
     [CONDITION_DESTINY_BOND] = {"Destiny",      CONDITION_COLOR_GRAY,   STATUS2, FALSE, STATUS2_DESTINY_BOND},
     [CONDITION_GRUDGE]       = {"Grudge",       CONDITION_COLOR_GRAY,   STATUS3, FALSE, STATUS3_GRUDGE},
@@ -2787,16 +2793,15 @@ static const struct ConditionInfo sConditionInfo[CONDITION_COUNT] =
     [CONDITION_TRANSFORM]    = {"Transform",    CONDITION_COLOR_GRAY,   STATUS2, FALSE, STATUS2_TRANSFORMED},
     [CONDITION_MUD_SPORT]    = {"Mud Sport",    CONDITION_COLOR_GRAY,   STATUS3, FALSE, STATUS3_MUDSPORT},
     [CONDITION_WATER_SPORT]  = {"Water Sport",  CONDITION_COLOR_GRAY,   STATUS3, FALSE, STATUS3_WATERSPORT},
-    [CONDITION_REFLECT]      = {"Reflect",      CONDITION_COLOR_BLUE,   SIDE,    FALSE, SIDE_STATUS_REFLECT},
-    [CONDITION_LIGHT_SCREEN] = {"Light Screen", CONDITION_COLOR_BLUE,   SIDE,    FALSE, SIDE_STATUS_LIGHTSCREEN},
-    [CONDITION_SAFEGUARD]    = {"Safeguard",    CONDITION_COLOR_BLUE,   SIDE,    FALSE, SIDE_STATUS_SAFEGUARD},
-    [CONDITION_MIST]         = {"Mist",         CONDITION_COLOR_BLUE,   SIDE,    FALSE, SIDE_STATUS_MIST},
+    [CONDITION_REFLECT]      = {"Reflect",      CONDITION_COLOR_BLUE,   OTHER,   TRUE},
+    [CONDITION_LIGHT_SCREEN] = {"Light Screen", CONDITION_COLOR_BLUE,   OTHER,   TRUE},
+    [CONDITION_SAFEGUARD]    = {"Safeguard",    CONDITION_COLOR_BLUE,   OTHER,   TRUE},
+    [CONDITION_MIST]         = {"Mist",         CONDITION_COLOR_BLUE,   OTHER,   TRUE},
     [CONDITION_SPIKES]       = {"Spikes",       CONDITION_COLOR_GOLD,   OTHER,   TRUE},
 };
 
 #undef STATUS2
 #undef STATUS3
-#undef SIDE
 #undef OTHER
 
 static const u8 sConditionStats[NUM_STAT_CONDITIONS] =
@@ -2869,10 +2874,12 @@ static const struct SpriteTemplate sSpriteTemplate_ConditionCanvas =
     .callback = SpriteCallbackDummy
 };
 
-#define sBattler data[0]
+#define sBattler      data[0]
+#define sDrawnWeather data[0] // As from GetWeatherForBadge
 
 // For the conditions that aren't a flag: 0 if the battler doesn't have it, and otherwise the
-// number to show with it, if it's shown with one
+// number to show with it, if it's shown with one. For an effect that lasts a set number of
+// turns that's how many it has left: its timer, which the end of every turn takes one from.
 static u32 GetOtherConditionValue(u32 battler, u32 condition)
 {
     u32 side = GetBattlerSide(battler);
@@ -2884,16 +2891,22 @@ static u32 GetOtherConditionValue(u32 battler, u32 condition)
         if (!(gStatuses3[battler] & STATUS3_PERISH_SONG))
             return 0;
         return min(gDisableStructs[battler].perishSongTimer + 1, gDisableStructs[battler].perishSongTimerStartValue);
+    case CONDITION_DROWSY:
+        return (gStatuses3[battler] & STATUS3_YAWN) / STATUS3_YAWN_TURN(1);
     case CONDITION_TAUNT:
-        return gDisableStructs[battler].tauntTimer != 0;
+        return gDisableStructs[battler].tauntTimer;
     case CONDITION_ENCORE:
         return gDisableStructs[battler].encoredMove != MOVE_NONE;
     case CONDITION_DISABLE:
         return gDisableStructs[battler].disabledMove != MOVE_NONE;
+    case CONDITION_LOCK_ON:
+        return (gStatuses3[battler] & STATUS3_ALWAYS_HITS) / STATUS3_ALWAYS_HITS_TURN(1);
     case CONDITION_FUTURE_SIGHT:
-        return gWishFutureKnock.futureSightCounter[battler] != 0 && gWishFutureKnock.futureSightMove[battler] != MOVE_DOOM_DESIRE;
+        return (gWishFutureKnock.futureSightMove[battler] != MOVE_DOOM_DESIRE) ? gWishFutureKnock.futureSightCounter[battler] : 0;
     case CONDITION_DOOM_DESIRE:
-        return gWishFutureKnock.futureSightCounter[battler] != 0 && gWishFutureKnock.futureSightMove[battler] == MOVE_DOOM_DESIRE;
+        return (gWishFutureKnock.futureSightMove[battler] == MOVE_DOOM_DESIRE) ? gWishFutureKnock.futureSightCounter[battler] : 0;
+    case CONDITION_CHARGE:
+        return (gStatuses3[battler] & STATUS3_CHARGED_UP) ? gDisableStructs[battler].chargeTimer : 0;
     case CONDITION_STOCKPILE:
         return gDisableStructs[battler].stockpileCounter;
     case CONDITION_FLASH_FIRE:
@@ -2903,7 +2916,17 @@ static u32 GetOtherConditionValue(u32 battler, u32 condition)
     case CONDITION_ENDURE:
         return gProtectStructs[battler].endured;
     case CONDITION_WISH:
-        return gWishFutureKnock.wishCounter[battler] != 0;
+        return gWishFutureKnock.wishCounter[battler];
+    case CONDITION_BIDE:
+        return (gBattleMons[battler].status2 & STATUS2_BIDE) / STATUS2_BIDE_TURN(1);
+    case CONDITION_REFLECT:
+        return (gSideStatuses[side] & SIDE_STATUS_REFLECT) ? gSideTimers[side].reflectTimer : 0;
+    case CONDITION_LIGHT_SCREEN:
+        return (gSideStatuses[side] & SIDE_STATUS_LIGHTSCREEN) ? gSideTimers[side].lightscreenTimer : 0;
+    case CONDITION_SAFEGUARD:
+        return (gSideStatuses[side] & SIDE_STATUS_SAFEGUARD) ? gSideTimers[side].safeguardTimer : 0;
+    case CONDITION_MIST:
+        return (gSideStatuses[side] & SIDE_STATUS_MIST) ? gSideTimers[side].mistTimer : 0;
     case CONDITION_SPIKES:
         return (gSideStatuses[side] & SIDE_STATUS_SPIKES) ? gSideTimers[side].spikesAmount : 0;
     }
@@ -2921,7 +2944,6 @@ static u32 GetBattlerConditions(u32 battler, u16 *conditions)
     sources[CONDITION_SOURCE_OTHER] = 0;
     sources[CONDITION_SOURCE_STATUS2] = gBattleMons[battler].status2;
     sources[CONDITION_SOURCE_STATUS3] = gStatuses3[battler];
-    sources[CONDITION_SOURCE_SIDE_STATUS] = gSideStatuses[GetBattlerSide(battler)];
 
     for (i = 0; i < CONDITION_COUNT; i++)
     {
@@ -2967,40 +2989,21 @@ struct ConditionBadge
     u8 color;
 };
 
-static void SetConditionBadge(struct ConditionBadge *badge, u32 condition, u32 value)
+// Makes a badge of a name. Unless the suffix is '\0', the suffix and the number follow it.
+static void SetConditionBadgeText(struct ConditionBadge *badge, const char *name, char suffix, u32 number, u32 color)
 {
-    const struct ConditionInfo *info = &sConditionInfo[condition];
-    const char *name = info->name;
     char *text = badge->text;
     u32 i;
 
-    badge->color = info->color;
     while (*name != '\0')
         *text++ = *name++;
-
-    if (condition < NUM_STAT_CONDITIONS)
+    if (suffix != '\0')
     {
-        s32 stages = (s8)value;
-
-        if (stages > 0)
-        {
-            *text++ = '+';
-            badge->color = CONDITION_COLOR_GREEN;
-        }
-        else
-        {
-            *text++ = '-';
-            stages = -stages;
-            badge->color = CONDITION_COLOR_RED;
-        }
-        *text++ = '0' + min(stages, 9);
-    }
-    else if (info->hasNumber)
-    {
-        *text++ = ' ';
-        *text++ = '0' + min(value, 9);
+        *text++ = suffix;
+        *text++ = '0' + min(number, 9);
     }
     *text = '\0';
+    badge->color = color;
 
     // The outline and a pixel of padding on both sides, less the gap after the last character
     badge->width = 3;
@@ -3008,6 +3011,25 @@ static void SetConditionBadge(struct ConditionBadge *badge, u32 condition, u32 v
     {
         badge->glyphWidths[i] = GetConditionGlyphWidth(GetConditionGlyph(badge->text[i]));
         badge->width += badge->glyphWidths[i] + 1;
+    }
+}
+
+static void SetConditionBadge(struct ConditionBadge *badge, u32 condition, u32 value)
+{
+    const struct ConditionInfo *info = &sConditionInfo[condition];
+
+    if (condition < NUM_STAT_CONDITIONS)
+    {
+        s32 stages = (s8)value;
+
+        if (stages > 0)
+            SetConditionBadgeText(badge, info->name, '+', stages, CONDITION_COLOR_GREEN);
+        else
+            SetConditionBadgeText(badge, info->name, '-', -stages, CONDITION_COLOR_RED);
+    }
+    else
+    {
+        SetConditionBadgeText(badge, info->name, info->hasNumber ? ' ' : '\0', value, info->color);
     }
 }
 
@@ -3207,6 +3229,88 @@ static void SpriteCB_ConditionDisplay(struct Sprite *sprite)
     }
 }
 
+struct WeatherBadgeInfo
+{
+    const char *name;
+    u16 weather;
+    u16 permanent; // With this the weather doesn't end
+    u8 color;
+};
+
+static const struct WeatherBadgeInfo sWeatherBadgeInfo[] =
+{
+    {"Rain",      B_WEATHER_RAIN,      B_WEATHER_RAIN_PERMANENT,      CONDITION_COLOR_BLUE},
+    {"Sun",       B_WEATHER_SUN,       B_WEATHER_SUN_PERMANENT,       CONDITION_COLOR_ORANGE},
+    {"Sandstorm", B_WEATHER_SANDSTORM, B_WEATHER_SANDSTORM_PERMANENT, CONDITION_COLOR_GOLD},
+    {"Hail",      B_WEATHER_HAIL,      B_WEATHER_HAIL_PERMANENT,      CONDITION_COLOR_CYAN},
+};
+
+static EWRAM_DATA u8 sWeatherBadgeSpriteId = 0;
+
+// What the weather's badge is to say: 0 for nothing, or else which of sWeatherBadgeInfo it's
+// for, counted from 1. If the weather is to end, the turns it has left are from bit 8.
+static u32 GetWeatherForBadge(void)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sWeatherBadgeInfo); i++)
+    {
+        if (gBattleWeather & sWeatherBadgeInfo[i].weather)
+        {
+            if (gBattleWeather & sWeatherBadgeInfo[i].permanent)
+                return i + 1;
+            return (i + 1) | (gWishFutureKnock.weatherDuration << 8);
+        }
+    }
+    return 0;
+}
+
+static void DrawWeatherBadge(struct Sprite *sprite, u32 weather)
+{
+    const struct WeatherBadgeInfo *info = &sWeatherBadgeInfo[(weather & 0xFF) - 1];
+    u32 turns = weather >> 8;
+    u8 *tiles = (u8 *)OBJ_VRAM0 + sprite->oam.tileNum * TILE_SIZE_4BPP;
+    struct ConditionBadge badge;
+
+    CpuFill32(0, tiles, CONDITION_SPRITE_SIZE);
+    SetConditionBadgeText(&badge, info->name, (turns != 0) ? ' ' : '\0', turns, info->color);
+    // Up against the sprite's right side
+    DrawConditionBadge(&tiles, 64 - badge.width, 0, &badge);
+    sprite->sDrawnWeather = weather;
+}
+
+// The weather's badge is shown with the battlers', once a healthbox is out
+static void SpriteCB_WeatherBadge(struct Sprite *sprite)
+{
+    u32 i;
+    u32 weather = GetWeatherForBadge();
+    bool32 shown = FALSE;
+
+    if (weather != 0 && gBattleStruct != NULL && !gBattleStruct->conditionDisplaysHidden)
+    {
+        for (i = 0; i < gBattlersCount; i++)
+        {
+            if (!gSprites[gHealthboxSpriteIds[i]].invisible)
+                shown = TRUE;
+        }
+    }
+
+    if (shown && weather != (u16)sprite->sDrawnWeather)
+        DrawWeatherBadge(sprite, weather);
+    sprite->invisible = !shown;
+    sprite->oam.priority = gSprites[gHealthboxSpriteIds[0]].oam.priority;
+}
+
+static void CreateWeatherBadge(void)
+{
+    sWeatherBadgeSpriteId = CreateSprite(&sSpriteTemplate_ConditionCanvas, WEATHER_BADGE_RIGHT - 32, WEATHER_BADGE_Y + 16, 0);
+    if (sWeatherBadgeSpriteId != MAX_SPRITES)
+    {
+        gSprites[sWeatherBadgeSpriteId].invisible = TRUE;
+        gSprites[sWeatherBadgeSpriteId].callback = SpriteCB_WeatherBadge;
+    }
+}
+
 void CreateConditionDisplay(u8 battler)
 {
     u32 i, side;
@@ -3217,6 +3321,11 @@ void CreateConditionDisplay(u8 battler)
     if (IsDoubleBattle())
         return;
 
+    // The weather's badge is made along with the first battler's
+    LoadSpritePalette(&sSpritePalette_ConditionBadges);
+    if (sWeatherBadgeSpriteId == MAX_SPRITES)
+        CreateWeatherBadge();
+
     // In the Safari Zone the player has no Pokemon out
     side = GetBattlerSide(battler);
     if ((gBattleTypeFlags & BATTLE_TYPE_SAFARI) && side == B_SIDE_PLAYER)
@@ -3224,7 +3333,6 @@ void CreateConditionDisplay(u8 battler)
 
     display = &sConditionDisplays[side];
     layout = &sConditionLayouts[side];
-    LoadSpritePalette(&sSpritePalette_ConditionBadges);
     for (i = 0; i < CONDITION_CANVAS_SPRITES; i++)
     {
         spriteId = CreateSprite(&sSpriteTemplate_ConditionCanvas, layout->x + 32 + i * 64, layout->y + 16, 0);
@@ -3267,6 +3375,7 @@ void ResetConditionDisplays(void)
         for (j = 0; j < CONDITION_CANVAS_SPRITES; j++)
             sConditionDisplays[i].spriteIds[j] = MAX_SPRITES;
     }
+    sWeatherBadgeSpriteId = MAX_SPRITES;
 }
 
 void ToggleConditionDisplays(void)
@@ -3275,6 +3384,7 @@ void ToggleConditionDisplays(void)
 }
 
 #undef sBattler
+#undef sDrawnWeather
 
 // ============================================
 // Last Used Ball Quick Throw Feature
