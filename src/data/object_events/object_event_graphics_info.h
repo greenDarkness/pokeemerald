@@ -1875,8 +1875,8 @@ const struct ObjectEventGraphicsInfo gObjectEventGraphicsInfo_Poochyena = {
     .tracks = TRACKS_FOOT,
     .oam = &gObjectEventBaseOam_32x32,
     .subspriteTables = sOamTables_32x32,
-    .anims = sAnimTable_Following,
-    .images = sPicTable_Poochyena,
+    .anims = sAnimTable_Standard,
+    .images = sPicTable_PoochyenaNPC,
     .affineAnims = gDummySpriteAffineAnimTable,
 };
 

@@ -709,6 +709,9 @@ const u32 gObjectEventPic_Mudkip[] = INCGFX_U32("graphics/object_events/pics/pok
 const u32 gObjectEventPic_Marshtomp[] = INCGFX_U32("graphics/object_events/pics/pokemon/marshtomp.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u32 gObjectEventPic_Swampert[] = INCGFX_U32("graphics/object_events/pics/pokemon/swampert.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u32 gObjectEventPic_Poochyena[] = INCGFX_U32("graphics/object_events/pics/pokemon/poochyena.png", ".4bpp", "-mwidth 4 -mheight 4");
+// poochyena.png laid out like an NPC's 9 frames, for sAnimTable_Standard. Like the original sprite's (poochyena_old.png),
+// its steps hop: they are the other frame of each direction, drawn 1 pixel higher and then 2
+const u32 gObjectEventPic_PoochyenaNPC[] = INCGFX_U32("graphics/object_events/pics/pokemon/poochyena_npc.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u32 gObjectEventPic_Mightyena[] = INCGFX_U32("graphics/object_events/pics/pokemon/mightyena.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u32 gObjectEventPic_Zigzagoon[] = INCGFX_U32("graphics/object_events/pics/pokemon/zigzagoon.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u32 gObjectEventPic_Linoone[] = INCGFX_U32("graphics/object_events/pics/pokemon/linoone.png", ".4bpp", "-mwidth 4 -mheight 4");
