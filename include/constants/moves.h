@@ -362,7 +362,10 @@
 // Used for checks for moves affected by Disable, Mimic, etc.
 #define MOVE_UNAVAILABLE 0xFFFF
 
-// Used in trainer parties to indicate a move should be pulled from the Pokémon's learnset at its current level
+// In a moves list (trainer parties, swarms, hidden grottos): the slot takes a move from the Pokémon's
+// level-up learnset. The slots are filled first to last, each taking the move closest to the end of
+// the learnset that the Pokémon is high enough in level to know and doesn't have yet.
+// Level 0 (evolution) moves are never taken.
 #define MOVE_LEVEL 0xFFFE
 
 #endif  // GUARD_CONSTANTS_MOVES_H

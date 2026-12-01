@@ -3156,10 +3156,10 @@ static const struct TrainerMonItemCustomMoves sParty_Koichi[] = {
 static const struct TrainerMonItemCustomMoves sParty_Nob1[] = {
     {
         .iv = 255,
-        .lvl = 19,
-        .species = SPECIES_MACHOP,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .lvl = 69,
+        .species = SPECIES_MACHAMP,
+        .heldItem = ITEM_BLACK_BELT,
+        .moves = {MOVE_ROCK_SLIDE, MOVE_BULK_UP, MOVE_CROSS_CHOP, MOVE_LEVEL},
     },
 };
 
@@ -8290,15 +8290,15 @@ static const struct TrainerMonItemCustomMoves sParty_Laura[] = {
 static const struct TrainerMonItemCustomMoves sParty_Cyndy1[] = {
     {
         .iv = 255,
-        .lvl = 18,
-        .species = SPECIES_MEDITITE,
+        .lvl = 68,
+        .species = SPECIES_MEDICHAM,
         .heldItem = ITEM_NONE,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
     {
         .iv = 255,
-        .lvl = 18,
-        .species = SPECIES_MAKUHITA,
+        .lvl = 68,
+        .species = SPECIES_HARIYAMA,
         .heldItem = ITEM_NONE,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
@@ -9777,16 +9777,20 @@ static const struct TrainerMonItemCustomMoves sParty_Edwin1[] = {
 static const struct TrainerMonItemCustomMoves sParty_Hector[] = {
     {
         .iv = 255,
-        .lvl = 18,
+        .lvl = 68,
+        .nature = NATURE_ADAMANT,
+        .evs = {4, 252, 0, 0, 0, 252},
         .species = SPECIES_ZANGOOSE,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .heldItem = ITEM_SALAC_BERRY,
+        .moves = {MOVE_ENDURE, MOVE_FLAIL, MOVE_SHADOW_BALL, MOVE_SWORDS_DANCE},
     },
     {
         .iv = 255,
-        .lvl = 18,
+        .lvl = 68,
+        .nature = NATURE_NAUGHTY,
+        .evs = {0, 252, 0, 112, 0, 144},
         .species = SPECIES_SEVIPER,
-        .heldItem = ITEM_NONE,
+        .heldItem = ITEM_SITRUS_BERRY,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
 };
@@ -14866,16 +14870,16 @@ static const struct TrainerMonItemCustomMoves sParty_Helene[] = {
 static const struct TrainerMonItemCustomMoves sParty_Marlene[] = {
     {
         .iv = 255,
-        .lvl = 18,
-        .species = SPECIES_MEDITITE,
+        .lvl = 68,
+        .species = SPECIES_MEDICHAM,
         .heldItem = ITEM_NONE,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
     {
         .iv = 255,
-        .lvl = 18,
-        .species = SPECIES_SPOINK,
-        .heldItem = ITEM_NONE,
+        .lvl = 68,
+        .species = SPECIES_GRUMPIG,
+        .heldItem = ITEM_BIG_PEARL,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
 };

@@ -949,6 +949,7 @@ static const u16 sMachopLevelUpLearnset[] = {
     LEVEL_UP_MOVE(31, MOVE_CROSS_CHOP),
     LEVEL_UP_MOVE(37, MOVE_SCARY_FACE),
     LEVEL_UP_MOVE(43, MOVE_DYNAMIC_PUNCH),
+    LEVEL_UP_END
 };
 
 static const u16 sMachokeLevelUpLearnset[] = {
@@ -1075,6 +1076,7 @@ static const u16 sGeodudeLevelUpLearnset[] = {
     LEVEL_UP_MOVE(25, MOVE_EARTHQUAKE),
     LEVEL_UP_MOVE(29, MOVE_EXPLOSION),
     LEVEL_UP_MOVE(32, MOVE_DOUBLE_EDGE),
+    LEVEL_UP_END
 };
 
 static const u16 sGravelerLevelUpLearnset[] = {
@@ -2997,6 +2999,10 @@ static const u16 sWobbuffetLevelUpLearnset[] = {
     LEVEL_UP_MOVE( 0, MOVE_MIRROR_COAT),
     LEVEL_UP_MOVE( 0, MOVE_SAFEGUARD),
     LEVEL_UP_MOVE( 0, MOVE_DESTINY_BOND),
+    LEVEL_UP_MOVE( 1, MOVE_COUNTER),
+    LEVEL_UP_MOVE( 1, MOVE_MIRROR_COAT),
+    LEVEL_UP_MOVE( 1, MOVE_SAFEGUARD),
+    LEVEL_UP_MOVE( 1, MOVE_DESTINY_BOND),
     LEVEL_UP_END
 };
 

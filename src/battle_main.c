@@ -2029,49 +2029,57 @@ static void SpriteCB_UnusedBattleInit_Main(struct Sprite *sprite)
     }
 }
 
-// Helper function to get a move from a Pokémon's learnset at a specific level
+// Returns the move a MOVE_LEVEL slot takes: going through the species' learnset from its end,
+// the first move the Pokémon is high enough in level to know that isn't in existingMoves.
+// Level 0 (evolution) moves are never taken.
 static u16 GetMoveLevelMove(u16 species, u8 level, const u16 *existingMoves)
 {
-    s32 i, j, searchLevel;
-    u16 move;
-    u8 moveLevel;
-    bool8 alreadyKnown;
-    
-    // Start from the given level and search backwards to find moves the Pokemon should know
-    for (searchLevel = level; searchLevel >= 1; searchLevel--)
+    const u16 *learnset = gLevelUpLearnsets[species];
+    s32 i, j;
+
+    for (i = 0; learnset[i] != LEVEL_UP_END; i++)
+        ;
+
+    while (--i >= 0)
     {
-        // Find a move learned at this level
-        for (i = 0; gLevelUpLearnsets[species][i] != LEVEL_UP_END; i++)
+        u16 move = learnset[i] & LEVEL_UP_MOVE_ID;
+        u8 moveLevel = (learnset[i] & LEVEL_UP_MOVE_LV) >> 9;
+
+        if (moveLevel == 0 || moveLevel > level)
+            continue;
+
+        if (existingMoves != NULL)
         {
-            moveLevel = (gLevelUpLearnsets[species][i] & LEVEL_UP_MOVE_LV) >> 9;
-            if (moveLevel == searchLevel)
-            {
-                move = gLevelUpLearnsets[species][i] & LEVEL_UP_MOVE_ID;
-                
-                // Check if this move is already in the existing moves array
-                if (existingMoves != NULL)
-                {
-                    alreadyKnown = FALSE;
-                    for (j = 0; j < MAX_MON_MOVES; j++)
-                    {
-                        if (existingMoves[j] == move)
-                        {
-                            alreadyKnown = TRUE;
-                            break;
-                        }
-                    }
-                    
-                    // If we already know this move, keep searching backwards
-                    if (alreadyKnown)
-                        continue;
-                }
-                
-                return move;
-            }
+            for (j = 0; j < MAX_MON_MOVES && existingMoves[j] != move; j++)
+                ;
+            if (j < MAX_MON_MOVES)
+                continue;
         }
+
+        return move;
     }
-    
+
     return MOVE_NONE;
+}
+
+// Sets a trainer Pokémon's custom moves. The MOVE_LEVEL slots are filled first to last, each
+// one seeing the moves picked before it, so that no move is taken twice.
+static void SetTrainerMonMoves(struct Pokemon *mon, u16 species, u8 level, const u16 *partyMoves)
+{
+    u16 moves[MAX_MON_MOVES];
+    s32 i;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+        moves[i] = partyMoves[i];
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (moves[i] == MOVE_LEVEL)
+            moves[i] = GetMoveLevelMove(species, level, moves);
+
+        SetMonData(mon, MON_DATA_MOVE1 + i, &moves[i]);
+        SetMonData(mon, MON_DATA_PP1 + i, &gBattleMoves[moves[i]].pp);
+    }
 }
 
 // Helper: generate a personality value that matches the requested nature
@@ -2277,7 +2285,6 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
             case F_TRAINER_PARTY_CUSTOM_MOVESET:
             {
                 const struct TrainerMonNoItemCustomMoves *partyData = gTrainers[trainerNum].party.NoItemCustomMoves;
-                u16 move;
 
                 for (j = 0; gSpeciesNames[partyData[i].species][j] != EOS; j++)
                     nameHash += gSpeciesNames[partyData[i].species][j];
@@ -2322,16 +2329,7 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
                     SetMonData(&party[i], MON_DATA_ABILITY_NUM, &abilityNum);
                 }
 
-                for (j = 0; j < MAX_MON_MOVES; j++)
-                {
-                    move = partyData[i].moves[j];
-                    if (move == MOVE_LEVEL)
-                        move = GetMoveLevelMove(partyData[i].species, partyData[i].lvl, partyData[i].moves);
-                    
-                    SetMonData(&party[i], MON_DATA_MOVE1 + j, &move);
-                    if (move != MOVE_NONE)
-                        SetMonData(&party[i], MON_DATA_PP1 + j, &gBattleMoves[move].pp);
-                }
+                SetTrainerMonMoves(&party[i], partyData[i].species, partyData[i].lvl, partyData[i].moves);
                 break;
             }
             case F_TRAINER_PARTY_HELD_ITEM:
@@ -2387,7 +2385,6 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
             case F_TRAINER_PARTY_CUSTOM_MOVESET | F_TRAINER_PARTY_HELD_ITEM:
             {
                 const struct TrainerMonItemCustomMoves *partyData = gTrainers[trainerNum].party.ItemCustomMoves;
-                u16 move;
 
                 for (j = 0; gSpeciesNames[partyData[i].species][j] != EOS; j++)
                     nameHash += gSpeciesNames[partyData[i].species][j];
@@ -2435,15 +2432,7 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
 
                 SetMonData(&party[i], MON_DATA_HELD_ITEM, &partyData[i].heldItem);
 
-                for (j = 0; j < MAX_MON_MOVES; j++)
-                {
-                    move = partyData[i].moves[j];
-                    if (move == MOVE_LEVEL)
-                        move = GetMoveLevelMove(partyData[i].species, partyData[i].lvl, partyData[i].moves);
-                    
-                    SetMonData(&party[i], MON_DATA_MOVE1 + j, &move);
-                    SetMonData(&party[i], MON_DATA_PP1 + j, &gBattleMoves[move].pp);
-                }
+                SetTrainerMonMoves(&party[i], partyData[i].species, partyData[i].lvl, partyData[i].moves);
                 break;
             }
             }

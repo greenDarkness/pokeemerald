@@ -80,42 +80,34 @@ static bool8 TryGetAbilityInfluencedWildMonIndex(const struct WildPokemon *wildM
 static bool8 IsAbilityAllowingEncounter(u8 level);
 static bool8 IsWildMonAvailableAtTimeOfDay(const struct WildPokemon *wildMon);
 
-// Helper function to get a move from a Pokémon's learnset at a specific level
+// Returns the move a MOVE_LEVEL slot takes: going through the species' learnset from its end,
+// the first move the Pokémon is high enough in level to know that isn't in existingMoves.
+// Level 0 (evolution) moves are never taken.
 u16 GetMoveLevelMove_Wild(u16 species, u8 level, const u16 *existingMoves)
 {
-    s32 i, j, searchLevel;
-    u16 move;
-    u8 moveLevel;
-    bool8 alreadyKnown;
+    const u16 *learnset = gLevelUpLearnsets[species];
+    s32 i, j;
 
-    for (searchLevel = level; searchLevel >= 1; searchLevel--)
+    for (i = 0; learnset[i] != LEVEL_UP_END; i++)
+        ;
+
+    while (--i >= 0)
     {
-        for (i = 0; gLevelUpLearnsets[species][i] != LEVEL_UP_END; i++)
+        u16 move = learnset[i] & LEVEL_UP_MOVE_ID;
+        u8 moveLevel = (learnset[i] & LEVEL_UP_MOVE_LV) >> 9;
+
+        if (moveLevel == 0 || moveLevel > level)
+            continue;
+
+        if (existingMoves != NULL)
         {
-            moveLevel = (gLevelUpLearnsets[species][i] & LEVEL_UP_MOVE_LV) >> 9;
-            if (moveLevel == searchLevel)
-            {
-                move = gLevelUpLearnsets[species][i] & LEVEL_UP_MOVE_ID;
-
-                if (existingMoves != NULL)
-                {
-                    alreadyKnown = FALSE;
-                    for (j = 0; j < MAX_MON_MOVES; j++)
-                    {
-                        if (existingMoves[j] == move)
-                        {
-                            alreadyKnown = TRUE;
-                            break;
-                        }
-                    }
-
-                    if (alreadyKnown)
-                        continue;
-                }
-
-                return move;
-            }
+            for (j = 0; j < MAX_MON_MOVES && existingMoves[j] != move; j++)
+                ;
+            if (j < MAX_MON_MOVES)
+                continue;
         }
+
+        return move;
     }
 
     return MOVE_NONE;
