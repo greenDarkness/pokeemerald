@@ -3704,15 +3704,15 @@ static const struct TrainerMonItemCustomMoves sParty_Larry[] = {
 static const struct TrainerMonItemCustomMoves sParty_Shane[] = {
     {
         .iv = 255,
-        .lvl = 18,
-        .species = SPECIES_SANDSHREW,
+        .lvl = 68,
+        .species = SPECIES_SANDSLASH,
         .heldItem = ITEM_NONE,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
     {
         .iv = 255,
-        .lvl = 18,
-        .species = SPECIES_NUZLEAF,
+        .lvl = 68,
+        .species = SPECIES_SHIFTRY,
         .heldItem = ITEM_NONE,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
@@ -8926,6 +8926,7 @@ static const struct TrainerMonItemCustomMoves sParty_Nancy[] = {
         .nature = NATURE_JOLLY,
         .evs = {252, 252, 0, 0, 4, 0},
         .species = SPECIES_AZUMARILL,
+        .ability = 1,
         .heldItem = ITEM_SALAC_BERRY,
         .moves = {MOVE_HIDDEN_POWER, MOVE_FOCUS_PUNCH, MOVE_SUBSTITUTE, MOVE_BELLY_DRUM},
     },
