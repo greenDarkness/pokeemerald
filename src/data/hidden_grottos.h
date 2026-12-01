@@ -370,6 +370,17 @@ static const struct HiddenGrotto sHiddenGrottosHoenn[] = {
         .item2Chance = 0,
         .eggChance = 5,
     },
+    {
+        .location = MAP_NUM(MAP_ROUTE114),
+        .mapGroup = MAP_GROUP(MAP_ROUTE114),
+        .x = 33,
+        .y = 20,
+        .mon1Chance = 0,
+        .mon2Chance = 0,
+        .item1Chance = 0,
+        .item2Chance = 0,
+        .eggChance = 50,
+    },
 };
 
 static const struct HiddenGrottoMon sHiddenGrottoMons1Hoenn[] = {
