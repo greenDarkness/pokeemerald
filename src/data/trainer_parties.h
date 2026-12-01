@@ -3265,10 +3265,10 @@ static const struct TrainerMonItemCustomMoves sParty_Yuji[] = {
 static const struct TrainerMonItemCustomMoves sParty_Daisuke[] = {
     {
         .iv = 255,
-        .lvl = 19,
-        .species = SPECIES_MACHOP,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .lvl = 69,
+        .species = SPECIES_MACHAMP,
+        .heldItem = ITEM_LEFTOVERS,
+        .moves = {MOVE_SUBSTITUTE, MOVE_FOCUS_PUNCH, MOVE_ROCK_SLIDE, MOVE_BULK_UP},
     },
 };
 
