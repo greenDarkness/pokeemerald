@@ -4705,14 +4705,14 @@ static const u16 *ReadSeasonalWeatherBlock(const u16 *pos, const u16 *end, bool8
     return end;
 }
 
-// The current map's weather for today's year, season and day, or WEATHER_REGULAR if nothing
-// in seasons.h applies (or what applies is WEATHER_REGULAR).
-static u8 FindCurrMapSeasonalWeather(void)
+// A map's weather for today's year, season and day, or WEATHER_REGULAR if nothing in
+// seasons.h applies (or what applies is WEATHER_REGULAR).
+static u8 FindMapSeasonalWeather(u32 mapGroup, u32 mapNum)
 {
     struct SeasonalWeatherChoice choice;
     u32 i;
 
-    choice.map = (gSaveBlock1Ptr->location.mapGroup << 8) | gSaveBlock1Ptr->location.mapNum;
+    choice.map = (mapGroup << 8) | mapNum;
     choice.weather = WEATHER_REGULAR;
     choice.specificity = -1;
     choice.seasonTag = 1 << GetCurrentSeason();
@@ -4727,6 +4727,11 @@ static u8 FindCurrMapSeasonalWeather(void)
     return choice.weather;
 }
 
+static u8 FindCurrMapSeasonalWeather(void)
+{
+    return FindMapSeasonalWeather(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum);
+}
+
 // The current map's seasonal weather, or its header weather if it has none today.
 static u8 GetCurrMapSeasonalWeather(void)
 {
@@ -4735,6 +4740,17 @@ static u8 GetCurrMapSeasonalWeather(void)
     if (weather == WEATHER_REGULAR)
         return gMapHeader.weather;
     return weather;
+}
+
+// The weather a map has today when it loads (before its scripts run): what
+// SetSavedWeatherFromCurrMapHeader would save there.
+u8 GetMapWeatherToday(u32 mapGroup, u32 mapNum)
+{
+    u8 weather = FindMapSeasonalWeather(mapGroup, mapNum);
+
+    if (weather == WEATHER_REGULAR)
+        weather = Overworld_GetMapHeaderByGroupAndId(mapGroup, mapNum)->weather;
+    return TranslateWeatherNum(weather);
 }
 
 void SetSavedWeather(u32 weather)

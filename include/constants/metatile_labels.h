@@ -205,6 +205,10 @@
 // gTileset_Fallarbor
 #define METATILE_Fallarbor_AshField                  0x218
 #define METATILE_Fallarbor_AshGrass                  0x20A
+#define METATILE_Fallarbor_AshTallGrass              0x388
+#define METATILE_Fallarbor_AshTallGrass_TreeLeft     0x389
+#define METATILE_Fallarbor_AshTallGrass_TreeRight    0x38A
+#define METATILE_Fallarbor_AshTallGrass_TreeUp       0x38B
 #define METATILE_Fallarbor_BrownCaveEntrance_Bottom  0x261
 #define METATILE_Fallarbor_BrownCaveEntrance_Top     0x259
 #define METATILE_Fallarbor_BrownCaveIndent           0x208
@@ -349,12 +353,16 @@
 #define METATILE_KantoPokemonCenter_Escalator2F_Tile2_Frame2  0x31C
 
 // gTileset_Lavaridge
-#define METATILE_Lavaridge_AshGrass             0x207
-#define METATILE_Lavaridge_CaveEntrance_Bottom  0x25E
-#define METATILE_Lavaridge_CaveEntrance_Top     0x256
-#define METATILE_Lavaridge_LavaField            0x271
-#define METATILE_Lavaridge_NormalGrass          0x206
-#define METATILE_Lavaridge_RockWall             0x274
+#define METATILE_Lavaridge_AshGrass                 0x207
+#define METATILE_Lavaridge_AshTallGrass             0x3B9
+#define METATILE_Lavaridge_AshTallGrass_TreeLeft    0x3BA
+#define METATILE_Lavaridge_AshTallGrass_TreeRight   0x3BB
+#define METATILE_Lavaridge_AshTallGrass_TreeUp      0x3BC
+#define METATILE_Lavaridge_CaveEntrance_Bottom      0x25E
+#define METATILE_Lavaridge_CaveEntrance_Top         0x256
+#define METATILE_Lavaridge_LavaField                0x271
+#define METATILE_Lavaridge_NormalGrass              0x206
+#define METATILE_Lavaridge_RockWall                 0x274
 
 // gTileset_LavenderTown
 #define METATILE_LavenderTown_Door  0x2A2

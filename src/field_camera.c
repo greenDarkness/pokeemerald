@@ -310,6 +310,27 @@ static void DrawMetatileAt(const struct MapLayout *mapLayout, u16 offset, int x,
         DrawMetatile(layerType, tiles, offset);
 }
 
+// Draws the map on screen again while the camera is moving. DrawWholeMapView is for a camera
+// at rest: while it moves right or down, the last column or row of the tilemap is still the
+// one scrolling out (see RedrawMetatileInTilemap), which is left as it is.
+static void RedrawMapViewForCameraUpdate(void)
+{
+    u32 width = (gFieldCamera.x > 0) ? TILEMAP_WIDTH - 2 : TILEMAP_WIDTH;
+    u32 height = (gFieldCamera.y > 0) ? TILEMAP_WIDTH - 2 : TILEMAP_WIDTH;
+    u32 x, y, offset;
+
+    for (y = 0; y < height; y += 2)
+    {
+        offset = ((sFieldCameraOffset.yTileOffset + y) % TILEMAP_WIDTH) * TILEMAP_WIDTH;
+        for (x = 0; x < width; x += 2)
+        {
+            DrawMetatileAt(gMapHeader.mapLayout, offset + (sFieldCameraOffset.xTileOffset + x) % TILEMAP_WIDTH,
+                           gSaveBlock1Ptr->pos.x + x / 2, gSaveBlock1Ptr->pos.y + y / 2);
+        }
+    }
+    sFieldCameraOffset.copyBGToVRAM = TRUE;
+}
+
 static void RedrawMetatileInTilemap(u32 tilemapX, u32 tilemapY)
 {
     // The tilemap wraps around, so while the camera moves right or down, the column or row
@@ -723,6 +744,8 @@ void CameraUpdate(void)
         SetBerryTreesSeen();
         AddCameraTileOffset(&sFieldCameraOffset, deltaX * 2, deltaY * 2);
         RedrawMapSlicesForCameraUpdate(&sFieldCameraOffset, deltaX * 2, deltaY * 2);
+        if (TakeMapViewRedrawRequest())
+            RedrawMapViewForCameraUpdate();
     }
 
     AddCameraPixelOffset(&sFieldCameraOffset, movementSpeedX, movementSpeedY);

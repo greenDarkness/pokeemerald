@@ -5,7 +5,6 @@ JaggedPass_MapScripts::
 	.byte 0
 
 JaggedPass_OnResume:
-	setstepcallback STEP_CB_ASH
 	call_if_eq VAR_JAGGED_PASS_STATE, 0, JaggedPass_EventScript_CheckHasMagmaEmblem
 	end
 

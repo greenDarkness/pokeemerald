@@ -26,13 +26,13 @@
  *  - Task_MuddySlope: Handles the metatile animation when the player steps on muddy slopes.
  *  - Task_RunPerStepCallback: Calls one of the functions in sPerStepCallbacks, listed below...
  *      . DummyPerStepCallback: Default, does nothing
- *      . AshGrassPerStepCallback: Removes the ash from ash-covered grass that the player steps on.
  *      . FortreeBridgePerStepCallback: Depresses Fortree log bridges that the player steps on.
  *      . PacifidlogBridgePerStepCallback: Submerges Pacifidlog log bridges that the player steps on.
  *      . SootopolisGymIcePerStepCallback: Cracks/breaks ice in Sootopolis Gym that the player steps on.
  *      . EndTruckSequence: Sets the moving truck boxes to their final position when the truck sequence ends.
  *      . SecretBasePerStepCallback: Records the decorations in a friend's secret base that the player steps on.
  *      . CrackedFloorPerStepCallback: Breaks cracked floors that the player steps on.
+ *    ...and UpdateAshGrass, on every map: Removes the ash from ash-covered grass that the player steps on.
  *
  *  NOTE: "PerStep" is perhaps misleading. One function in sPerStepCallbacks is called
  *        every frame while in the overworld by Task_RunPerStepCallback regardless of
@@ -49,17 +49,16 @@ struct PacifidlogMetatileOffsets
 };
 
 static void DummyPerStepCallback(u8);
-static void AshGrassPerStepCallback(u8);
 static void FortreeBridgePerStepCallback(u8);
 static void PacifidlogBridgePerStepCallback(u8);
 static void SootopolisGymIcePerStepCallback(u8);
 static void CrackedFloorPerStepCallback(u8);
+static void UpdateAshGrass(s16 *);
 static void Task_MuddySlope(u8);
 
 static const TaskFunc sPerStepCallbacks[] =
 {
     [STEP_CB_DUMMY]             = DummyPerStepCallback,
-    [STEP_CB_ASH]               = AshGrassPerStepCallback,
     [STEP_CB_FORTREE_BRIDGE]    = FortreeBridgePerStepCallback,
     [STEP_CB_PACIFIDLOG_BRIDGE] = PacifidlogBridgePerStepCallback,
     [STEP_CB_SOOTOPOLIS_ICE]    = SootopolisGymIcePerStepCallback,
@@ -134,11 +133,15 @@ static const u16 sSootopolisGymIceRowVars[] =
 };
 
 #define tCallbackId data[0]
+// The tile the player was last seen on by UpdateAshGrass. Past the data the callbacks use.
+#define tAshPrevX   data[14]
+#define tAshPrevY   data[15]
 
 static void Task_RunPerStepCallback(u8 taskId)
 {
     int idx = gTasks[taskId].tCallbackId;
     sPerStepCallbacks[idx](taskId);
+    UpdateAshGrass(gTasks[taskId].data);
 }
 
 #define tState           data[0]
@@ -742,29 +745,34 @@ static void SootopolisGymIcePerStepCallback(u8 taskId)
 #undef tIceY
 #undef tDelay
 
-#define tPrevX data[1]
-#define tPrevY data[2]
-
-static void AshGrassPerStepCallback(u8 taskId)
+// Runs on every map rather than as a per-step callback, since ash weather covers the grass
+// of whatever map it falls on (see sAshGrassMetatiles in src/fieldmap.c).
+static void UpdateAshGrass(s16 *data)
 {
     s16 x, y;
     u16 *ashGatherCount;
-    s16 *data = gTasks[taskId].data;
+
+    // Ash weather that starts while the player is on the map covers its grass then
+    if (TryCoverMapGrassInAsh())
+    {
+        DrawWholeMapView();
+        // Not a tile the player can be on, so the one they are on now gets checked below
+        tAshPrevX = 0;
+        tAshPrevY = 0;
+    }
+
     PlayerGetDestCoords(&x, &y);
 
     // End if player hasn't moved
-    if (x == tPrevX && y == tPrevY)
+    if (x == tAshPrevX && y == tAshPrevY)
         return;
 
-    tPrevX = x;
-    tPrevY = y;
+    tAshPrevX = x;
+    tAshPrevY = y;
     if (MetatileBehavior_IsAshGrass(MapGridGetMetatileBehaviorAt(x, y)))
     {
         // Remove ash from grass
-        if (MapGridGetMetatileIdAt(x, y) == METATILE_Fallarbor_AshGrass)
-            StartAshFieldEffect(x, y, METATILE_Fallarbor_NormalGrass, 4);
-        else
-            StartAshFieldEffect(x, y, METATILE_Lavaridge_NormalGrass, 4);
+        StartAshFieldEffect(x, y, GetGrassMetatileUnderAsh(MapGridGetMetatileIdAt(x, y)), 4);
 
         // Try to gather ash
         if (CheckBagHasItem(ITEM_SOOT_SACK, 1))
@@ -776,8 +784,8 @@ static void AshGrassPerStepCallback(u8 taskId)
     }
 }
 
-#undef tPrevX
-#undef tPrevY
+#undef tAshPrevX
+#undef tAshPrevY
 
 // This function uses the constants for gTileset_Cave's metatile labels, but other tilesets with
 // the CrackedFloorPerStepCallback callback use the same metatile numbers for the cracked floor

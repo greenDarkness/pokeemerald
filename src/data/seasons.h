@@ -49,6 +49,12 @@
 // after morning starts, if the day still has one. Only Groudon's droughts and Ho-Oh's on the
 // roof of Tin Tower last through the night (IsDroughtOverForNight, src/field_weather_effect.c).
 //
+// WEATHER_VOLCANIC_ASH covers the map's tall grass in ash, like Route 113's, whatever set it:
+// walking through the grass shakes the ash off (and fills the Soot Sack), and it is back on the
+// next map change while the ash still falls. Only on maps whose secondary tileset is Fallarbor
+// or Lavaridge (Routes 112 to 115 and their towns), as only those tilesets have the ash-covered
+// grass; tech/ash_grass.py says how to give it to another (sAshGrassMetatiles, src/fieldmap.c).
+//
 // Some maps change weather as you walk, with weather trigger tiles set in Porymap (Routes 113,
 // 119, 120, 123 and Jagged Pass). On those maps the seasonal weather only covers the normal
 // part: the WEATHER_SUNNY tiles set the map's seasonal weather instead (and still WEATHER_SUNNY

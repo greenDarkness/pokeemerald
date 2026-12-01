@@ -1,14 +1,9 @@
 MtChimney_MapScripts::
-	map_script MAP_SCRIPT_ON_RESUME, MtChimney_OnResume
 	map_script MAP_SCRIPT_ON_TRANSITION, MtChimney_OnTransition
 	.byte 0
 
 MtChimney_OnTransition:
 	setvar VAR_JAGGED_PASS_ASH_WEATHER, 1
-	end
-
-MtChimney_OnResume:
-	setstepcallback STEP_CB_ASH
 	end
 
 MtChimney_EventScript_Archie::

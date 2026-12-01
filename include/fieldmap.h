@@ -51,6 +51,9 @@ void CopySecondaryTilesetToVram(struct MapLayout const *mapLayout);
 const struct MapHeader *const GetMapHeaderFromConnection(const struct MapConnection *connection);
 const struct MapConnection *GetMapConnectionAtPos(s16 x, s16 y);
 void MapGridSetMetatileImpassabilityAt(s32 x, s32 y, bool32 impassable);
+u32 GetGrassMetatileUnderAsh(u32 metatileId);
+bool32 TryCoverMapGrassInAsh(void);
+bool32 TakeMapViewRedrawRequest(void);
 
 // field_region_map.c
 void FieldInitRegionMap(MainCallback callback);

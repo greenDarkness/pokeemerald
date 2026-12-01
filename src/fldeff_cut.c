@@ -356,7 +356,8 @@ bool8 FldEff_CutGrass(void)
 // set map grid metatile depending on x, y
 static void SetCutGrassMetatile(s16 x, s16 y)
 {
-    switch (MapGridGetMetatileIdAt(x, y))
+    // (grass that ash weather covered is cut like the grass under the ash)
+    switch (GetGrassMetatileUnderAsh(MapGridGetMetatileIdAt(x, y)))
     {
     case METATILE_Fortree_LongGrass_Root:
     case METATILE_General_LongGrass:

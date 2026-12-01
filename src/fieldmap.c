@@ -1,7 +1,9 @@
 #include "global.h"
 #include "battle_pyramid.h"
 #include "bg.h"
+#include "field_camera.h"
 #include "field_season.h"
+#include "field_weather.h"
 #include "fieldmap.h"
 #include "fldeff.h"
 #include "fldeff_misc.h"
@@ -17,6 +19,12 @@
 #include "tv.h"
 #include "constants/rgb.h"
 #include "constants/metatile_behaviors.h"
+#include "constants/metatile_labels.h"
+#include "constants/weather.h"
+
+extern const struct Tileset gTileset_General;
+extern const struct Tileset gTileset_Fallarbor;
+extern const struct Tileset gTileset_Lavaridge;
 
 struct ConnectionFlags
 {
@@ -26,11 +34,49 @@ struct ConnectionFlags
     u8 east:1;
 };
 
+// Ash-covered grass. Where WEATHER_VOLCANIC_ASH is falling the tall grass is covered in ash,
+// like Route 113's: each grass metatile is swapped for its ash-covered one, which turns back
+// into it when the player walks through it (UpdateAshGrass, src/field_tasks.c) or cuts it.
+//
+// The ash is in Route 113's colors, which only a secondary tileset's palettes have room for.
+// So the General tileset's tall grass has an ash-covered version in each secondary tileset
+// listed here (drawn by tech/ash_grass.py); on a map with another one it stays as it is.
+struct AshGrassMetatiles
+{
+    const struct Tileset *grassTileset;
+    u16 grass;
+    const struct Tileset *ashGrassTileset;
+    u16 ashGrass; // has to have the behavior MB_ASHGRASS
+    // FALSE for grass that maps place in both versions by hand (Route 113, Jagged Pass): it
+    // only loses its ash, and ash weather leaves it as the map has it.
+    bool8 coveredByWeather;
+};
+
+#define ASH_TALL_GRASS(tileset)                                                                                                         \
+    {&gTileset_General, METATILE_General_TallGrass,           &gTileset_##tileset, METATILE_##tileset##_AshTallGrass,           TRUE},  \
+    {&gTileset_General, METATILE_General_TallGrass_TreeLeft,  &gTileset_##tileset, METATILE_##tileset##_AshTallGrass_TreeLeft,  TRUE},  \
+    {&gTileset_General, METATILE_General_TallGrass_TreeRight, &gTileset_##tileset, METATILE_##tileset##_AshTallGrass_TreeRight, TRUE},  \
+    {&gTileset_General, METATILE_General_TallGrass_TreeUp,    &gTileset_##tileset, METATILE_##tileset##_AshTallGrass_TreeUp,    TRUE}
+
+static const struct AshGrassMetatiles sAshGrassMetatiles[] =
+{
+    ASH_TALL_GRASS(Fallarbor),
+    ASH_TALL_GRASS(Lavaridge),
+    {&gTileset_Fallarbor, METATILE_Fallarbor_NormalGrass, &gTileset_Fallarbor, METATILE_Fallarbor_AshGrass, FALSE},
+    {&gTileset_Lavaridge, METATILE_Lavaridge_NormalGrass, &gTileset_Lavaridge, METATILE_Lavaridge_AshGrass, FALSE},
+};
+
 EWRAM_DATA static u16 ALIGNED(4) sBackupMapData[MAX_MAP_DATA_SIZE] = {0};
 EWRAM_DATA struct MapHeader gMapHeader = {0};
 EWRAM_DATA struct Camera gCamera = {0};
 EWRAM_DATA static struct ConnectionFlags sMapConnectionFlags = {0};
 EWRAM_DATA static u32 UNUSED sFiller = 0; // without this, the next file won't align properly
+// Whether the current map's grass has been covered in ash since the map loaded
+EWRAM_DATA static bool8 sIsMapGrassCoveredInAsh = FALSE;
+// Whether the connecting map being copied into the map grid is in ash weather
+EWRAM_DATA static bool8 sIsConnectionCoveredInAsh = FALSE;
+// Whether the map on screen has to be drawn again after the player walked onto another map
+EWRAM_DATA static bool8 sIsMapViewRedrawNeeded = FALSE;
 
 COMMON_DATA struct BackupMapLayout gBackupMapLayout = {0};
 
@@ -38,6 +84,7 @@ static const struct ConnectionFlags sDummyConnectionFlags = {0};
 
 static void InitMapLayoutData(const struct MapHeader *mapHeader);
 static void InitBackupMapLayoutData(const u16 *map, u16 width, u16 height);
+static bool32 CoverGrassInAsh(s32 x, s32 y, s32 width, s32 height);
 static void FillSouthConnection(struct MapHeader const *mapHeader, struct MapHeader const *connectedMapHeader, s32 offset);
 static void FillNorthConnection(struct MapHeader const *mapHeader, struct MapHeader const *connectedMapHeader, s32 offset);
 static void FillWestConnection(struct MapHeader const *mapHeader, struct MapHeader const *connectedMapHeader, s32 offset);
@@ -96,6 +143,8 @@ static void InitMapLayoutData(const struct MapHeader *mapHeader)
         return;
 
     InitBackupMapLayoutData(mapLayout->map, mapLayout->width, mapLayout->height);
+    sIsMapGrassCoveredInAsh = FALSE;
+    TryCoverMapGrassInAsh();
     InitBackupMapLayoutConnections(mapHeader);
 }
 
@@ -129,6 +178,8 @@ static void InitBackupMapLayoutConnections(const struct MapHeader *mapHeader)
     {
         cMap = GetMapHeaderFromConnection(connection);
         offset = connection->offset;
+        // A connecting map shows the grass it will have once the player is on it
+        sIsConnectionCoveredInAsh = (GetMapWeatherToday(connection->mapGroup, connection->mapNum) == WEATHER_VOLCANIC_ASH);
         switch (connection->direction)
         {
         case CONNECTION_SOUTH:
@@ -168,6 +219,101 @@ static void FillConnection(s32 x, s32 y, const struct MapHeader *connectedMapHea
         dest += gBackupMapLayout.width;
         src += mapWidth;
     }
+    if (sIsConnectionCoveredInAsh)
+        CoverGrassInAsh(x, y, width, height);
+}
+
+static bool32 IsTilesetOfCurrentMap(const struct Tileset *tileset)
+{
+    return tileset == gMapHeader.mapLayout->primaryTileset
+        || tileset == gMapHeader.mapLayout->secondaryTileset;
+}
+
+// Whether the current map's tilesets have both metatiles of an entry
+static bool32 CurrentMapHasAshGrass(const struct AshGrassMetatiles *entry)
+{
+    return IsTilesetOfCurrentMap(entry->grassTileset) && IsTilesetOfCurrentMap(entry->ashGrassTileset);
+}
+
+// The entry of an ash-covered grass metatile of the current map, or of the grass it covers
+// (isGrass). NULL if it isn't one.
+static const struct AshGrassMetatiles *FindAshGrass(u32 metatileId, bool32 isGrass)
+{
+    const struct AshGrassMetatiles *entry;
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sAshGrassMetatiles); i++)
+    {
+        entry = &sAshGrassMetatiles[i];
+        if ((isGrass ? entry->grass : entry->ashGrass) == metatileId && CurrentMapHasAshGrass(entry))
+            return entry;
+    }
+    return NULL;
+}
+
+// The grass an ash-covered grass metatile turns into when the ash is gone. Any other
+// metatile is returned as it is.
+u32 GetGrassMetatileUnderAsh(u32 metatileId)
+{
+    const struct AshGrassMetatiles *entry = FindAshGrass(metatileId, FALSE);
+
+    return entry != NULL ? entry->grass : metatileId;
+}
+
+// Covers the grass in part of the map grid in ash. Returns whether there was any.
+static bool32 CoverGrassInAsh(s32 x, s32 y, s32 width, s32 height)
+{
+    u32 isGrass[NUM_METATILES_TOTAL / 32]; // The grass metatiles of the map's tilesets that ash covers
+    bool32 anyGrass = FALSE;
+    bool32 anyCovered = FALSE;
+    u32 i, metatileId;
+    s32 row, column;
+    u16 *block;
+
+    memset(isGrass, 0, sizeof(isGrass));
+    for (i = 0; i < ARRAY_COUNT(sAshGrassMetatiles); i++)
+    {
+        if (sAshGrassMetatiles[i].coveredByWeather && CurrentMapHasAshGrass(&sAshGrassMetatiles[i]))
+        {
+            metatileId = sAshGrassMetatiles[i].grass;
+            isGrass[metatileId / 32] |= 1 << (metatileId % 32);
+            anyGrass = TRUE;
+        }
+    }
+    if (!anyGrass)
+        return FALSE;
+
+    for (row = 0; row < height; row++)
+    {
+        block = &gBackupMapLayout.map[x + gBackupMapLayout.width * (y + row)];
+        for (column = 0; column < width; column++, block++)
+        {
+            metatileId = UNPACK_METATILE(*block);
+            if (isGrass[metatileId / 32] & (1 << (metatileId % 32)))
+            {
+                *block = (*block & ~MAPGRID_METATILE_ID_MASK) | FindAshGrass(metatileId, TRUE)->ashGrass;
+                anyCovered = TRUE;
+            }
+        }
+    }
+    return anyCovered;
+}
+
+// Covers the current map's grass in ash if the map is in ash weather and that hasn't been
+// done since it loaded: as it loads, or when the weather turns to ash while the player is on
+// it (a weather trigger tile, a script). The ash stays for the rest of the visit, whatever the
+// weather does. Returns whether any grass changed, i.e. whether the map has to be redrawn.
+bool32 TryCoverMapGrassInAsh(void)
+{
+    const struct MapLayout *mapLayout = gMapHeader.mapLayout;
+
+    if (sIsMapGrassCoveredInAsh || GetSavedWeather() != WEATHER_VOLCANIC_ASH)
+        return FALSE;
+    if (gBackupMapLayout.width * gBackupMapLayout.height > MAX_MAP_DATA_SIZE)
+        return FALSE;
+
+    sIsMapGrassCoveredInAsh = TRUE;
+    return CoverGrassInAsh(MAP_OFFSET, MAP_OFFSET, mapLayout->width, mapLayout->height);
 }
 
 static void FillSouthConnection(const struct MapHeader *mapHeader, const struct MapHeader *connectedMapHeader, s32 offset)
@@ -710,6 +856,57 @@ static void MoveMapViewToBackup(u8 direction)
     ClearSavedMapView();
 }
 
+// The part of the map on screen stays as it is when the player walks onto a connecting map
+// (SaveMapView, MoveMapViewToBackup). Its ash-covered grass is the old map's secondary
+// tileset's, though, and that changes right then if the new map has another one. So in that
+// case the grass on screen loses its ash just before...
+static void UncoverGrassOnScreen(void)
+{
+    const struct AshGrassMetatiles *entry;
+    bool32 anyUncovered = FALSE;
+    s32 x, y, i, j;
+    u16 *block;
+
+    // (everything in the tilemap: a column and two rows more than SaveMapView keeps)
+    for (i = 0; i < MAP_OFFSET_H + 2; i++)
+    {
+        for (j = 0; j < MAP_OFFSET_W + 1; j++)
+        {
+            x = gSaveBlock1Ptr->pos.x + j;
+            y = gSaveBlock1Ptr->pos.y + i;
+            if (!AreCoordsWithinMapGridBounds(x, y))
+                continue;
+
+            block = &gBackupMapLayout.map[x + gBackupMapLayout.width * y];
+            entry = FindAshGrass(UNPACK_METATILE(*block), FALSE);
+            if (entry != NULL && entry->coveredByWeather)
+            {
+                *block = (*block & ~MAPGRID_METATILE_ID_MASK) | entry->grass;
+                CurrentMapDrawMetatileAt(x, y);
+                anyUncovered = TRUE;
+            }
+        }
+    }
+    // The tilemap has to reach the screen before the new tileset does. Loading the map takes
+    // more than a frame, so the copy the overworld makes at the end of this one would be late.
+    if (anyUncovered)
+    {
+        CopyBgTilemapBufferToVram(1);
+        CopyBgTilemapBufferToVram(2);
+        CopyBgTilemapBufferToVram(3);
+    }
+}
+
+// Whether the map on screen has to be drawn again: the player just walked onto a map whose
+// grass is covered in ash, from one that showed it as plain grass. Asking clears it.
+bool32 TakeMapViewRedrawRequest(void)
+{
+    bool32 isNeeded = sIsMapViewRedrawNeeded;
+
+    sIsMapViewRedrawNeeded = FALSE;
+    return isNeeded;
+}
+
 s32 GetMapBorderIdAt(s32 x, s32 y)
 {
     if (GetMapGridBlockAt(x, y) == MAPGRID_UNDEFINED)
@@ -796,6 +993,7 @@ bool8 CameraMove(s32 x, s32 y)
     s32 direction;
     const struct MapConnection *connection;
     s32 old_x, old_y;
+    bool32 isNewTileset;
     gCamera.active = FALSE;
     direction = GetPostCameraMoveMapBorderId(x, y);
     if (direction == CONNECTION_NONE || direction == CONNECTION_INVALID)
@@ -805,11 +1003,14 @@ bool8 CameraMove(s32 x, s32 y)
     }
     else
     {
+        connection = GetIncomingConnection(direction, gSaveBlock1Ptr->pos.x, gSaveBlock1Ptr->pos.y);
+        isNewTileset = (GetMapHeaderFromConnection(connection)->mapLayout->secondaryTileset != gMapHeader.mapLayout->secondaryTileset);
+        if (isNewTileset)
+            UncoverGrassOnScreen();
         SaveMapView();
         ClearMirageTowerPulseBlendEffect();
         old_x = gSaveBlock1Ptr->pos.x;
         old_y = gSaveBlock1Ptr->pos.y;
-        connection = GetIncomingConnection(direction, gSaveBlock1Ptr->pos.x, gSaveBlock1Ptr->pos.y);
         SetPositionFromConnection(connection, direction, x, y);
         LoadMapFromCameraTransition(connection->mapGroup, connection->mapNum);
         gCamera.active = TRUE;
@@ -818,6 +1019,10 @@ bool8 CameraMove(s32 x, s32 y)
         gSaveBlock1Ptr->pos.x += x;
         gSaveBlock1Ptr->pos.y += y;
         MoveMapViewToBackup(direction);
+        // ...and the new map's grass in it was seen from the old one, which couldn't show its ash
+        if (isNewTileset && sIsMapGrassCoveredInAsh
+         && CoverGrassInAsh(MAP_OFFSET, MAP_OFFSET, gMapHeader.mapLayout->width, gMapHeader.mapLayout->height))
+            sIsMapViewRedrawNeeded = TRUE;
     }
     return gCamera.active;
 }
