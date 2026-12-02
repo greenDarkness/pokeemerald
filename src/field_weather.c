@@ -48,6 +48,7 @@ static bool8 FadeInScreen_RainShowShade(void);
 static bool8 FadeInScreen_Drought(void);
 static bool8 FadeInScreen_FogHorizontal(void);
 static void FadeInScreenWithWeather(void);
+static void FadeOutScreenWithWeather(void);
 static void DoNothing(void);
 static void Task_WeatherInit(u8 taskId);
 static void Task_WeatherMain(u8 taskId);
@@ -104,7 +105,7 @@ void (*const gWeatherPalStateFuncs[])(void) =
 {
     [WEATHER_PAL_STATE_CHANGING_WEATHER]  = UpdateWeatherColorMap,
     [WEATHER_PAL_STATE_SCREEN_FADING_IN]  = FadeInScreenWithWeather,
-    [WEATHER_PAL_STATE_SCREEN_FADING_OUT] = DoNothing,
+    [WEATHER_PAL_STATE_SCREEN_FADING_OUT] = FadeOutScreenWithWeather,
     [WEATHER_PAL_STATE_IDLE]              = DoNothing,
 };
 
@@ -176,6 +177,7 @@ void StartWeather(void)
         Weather_SetBlendCoeffs(16, 0);
         gWeatherPtr->currWeather = 0;
         gWeatherPtr->palProcessingState = WEATHER_PAL_STATE_IDLE;
+        gWeatherPtr->fadeOutWithWeather = FALSE;
         gWeatherPtr->readyForInit = FALSE;
         gWeatherPtr->weatherChangeComplete = TRUE;
         gWeatherPtr->taskId = CreateTask(Task_WeatherInit, 80);
@@ -464,6 +466,32 @@ static bool8 FadeInScreen_FogHorizontal(void)
     return TRUE;
 }
 
+// Fades the screen out when the weather's colors are on it. The palette fade FadeScreen started only keeps
+// time; each of its steps is made here from gPlttBufferUnfaded, the way the screen is faded back in.
+static void FadeOutScreenWithWeather(void)
+{
+    if (!gWeatherPtr->fadeOutWithWeather)
+        return;
+
+    if (!gPaletteFade.active)
+    {
+        // Faded out. What is loaded while the screen stays that way (a message box) is left alone.
+        gWeatherPtr->fadeOutWithWeather = FALSE;
+        return;
+    }
+
+    if (gWeatherPtr->fadeOutY == gPaletteFade.y)
+        return;
+
+    gWeatherPtr->fadeOutY = gPaletteFade.y;
+    if (gWeatherPtr->currWeather == WEATHER_FOG_HORIZONTAL)
+        ApplyFogBlend(gPaletteFade.y, gPaletteFade.blendColor);
+    else if (gWeatherPtr->colorMapIndex < 0)
+        ApplyDroughtColorMapWithBlend(gWeatherPtr->colorMapIndex, gPaletteFade.y, gPaletteFade.blendColor);
+    else
+        ApplyColorMapWithBlend(0, 32, gWeatherPtr->colorMapIndex, gPaletteFade.y, gPaletteFade.blendColor);
+}
+
 static void DoNothing(void)
 { }
 
@@ -591,7 +619,8 @@ static void ApplyColorMapWithBlend(u8 startPalIndex, u8 numPalettes, s8 colorMap
     // at once, and the color map and the blend are worked out per channel value here rather than per color below.
     // (FadeScreen has mixed the day and night palettes for the fade.)
     CpuFastCopy(gPlttBufferUnfaded + palOffset, gPlttBufferFaded + palOffset, PLTT_SIZE_4BPP * (numPalettes - startPalIndex));
-    UpdatePalettesWithTime(palettes); // Apply TOD blend
+    if (colorMapIndex <= 3) // as in ApplyColorMap: not under the thunder's flashes
+        UpdatePalettesWithTime(palettes); // Apply TOD blend
 
     for (i = 0; i < 2; i++)
     {
@@ -611,7 +640,9 @@ static void ApplyColorMapWithBlend(u8 startPalIndex, u8 numPalettes, s8 colorMap
 
     while (curPalIndex < numPalettes)
     {
-        if (sPaletteColorMapTypes[curPalIndex] == COLOR_MAP_NONE)
+        // (the same palettes get the same color maps as in ApplyColorMap, which the fades start from and end on)
+        if (sPaletteColorMapTypes[curPalIndex] == COLOR_MAP_NONE ||
+            (curPalIndex >= 16 && IS_BLEND_IMMUNE_TAG(GetSpritePaletteTagByPaletteNum(curPalIndex - 16))))
         {
             // No color map. Simply blend the colors.
             BlendPalettesFine(1, gPlttBufferFaded + palOffset, gPlttBufferFaded + palOffset, blendCoeff, blendColor);
@@ -619,7 +650,8 @@ static void ApplyColorMapWithBlend(u8 startPalIndex, u8 numPalettes, s8 colorMap
         }
         else
         {
-            const u8 *rMap = blendedColorMaps[sPaletteColorMapTypes[curPalIndex] != COLOR_MAP_DARK_CONTRAST][0];
+            const u8 *rMap = blendedColorMaps[sPaletteColorMapTypes[curPalIndex] == COLOR_MAP_CONTRAST
+                                           || curPalIndex - 16 == gWeatherPtr->contrastColorMapSpritePalIndex][0];
             const u8 *gMap = rMap + 32;
             const u8 *bMap = gMap + 32;
             u16 *pal = &gPlttBufferFaded[palOffset];
@@ -809,7 +841,11 @@ void FadeScreen(u8 mode, s8 delay)
 
     if (fadeOut)
     {
-        if (!useWeatherPal && MapHasNaturalLight(gMapHeader.mapType))
+        // Whether the screen has the weather's colors, rather than only the time of day's
+        bool32 weatherColors = (gWeatherPtr->colorMapIndex != 0 || gWeatherPtr->currWeather == WEATHER_FOG_HORIZONTAL);
+
+        gWeatherPtr->fadeOutWithWeather = FALSE;
+        if (!weatherColors && MapHasNaturalLight(gMapHeader.mapType))
         {
             // On naturally-lit maps, gPlttBufferUnfaded holds the un-blended
             // day/night "master" palettes; gPlttBufferFaded holds the blended
@@ -826,6 +862,18 @@ void FadeScreen(u8 mode, s8 delay)
                 &currentTimeBlend.bld1,
                 currentTimeBlend.weight, fadeColor);
         }
+        else if (weatherColors && FuncIsActiveTask(Task_WeatherMain))
+        {
+            // The weather's colors are made from gPlttBufferUnfaded too (tinted for the time of day, then
+            // color mapped), so it has to be left alone just the same: a same-map fade back in would tint
+            // and map the copied colors again. The palette fade has no palette selected and only keeps
+            // time (gPaletteFade.active, y); FadeOutScreenWithWeather makes each of its steps.
+            if (BeginNormalPaletteFade(0, delay, 0, 16, fadeColor))
+            {
+                gWeatherPtr->fadeOutWithWeather = TRUE;
+                gWeatherPtr->fadeOutY = 0;
+            }
+        }
         else
         {
             // Note: Copying faded -> unfaded like this works fine, except if the screen is faded back in
@@ -840,6 +888,7 @@ void FadeScreen(u8 mode, s8 delay)
     else
     {
         gWeatherPtr->fadeDestColor = fadeColor;
+        gWeatherPtr->fadeOutWithWeather = FALSE;
         UpdateTimeOfDay();
         if (useWeatherPal) {
           // The weather's own fade-in reads these every frame, so they're mixed once, here
@@ -1208,6 +1257,7 @@ u8 IsWeatherChangeComplete(void)
 void SetWeatherScreenFadeOut(void)
 {
     gWeatherPtr->palProcessingState = WEATHER_PAL_STATE_SCREEN_FADING_OUT;
+    gWeatherPtr->fadeOutWithWeather = FALSE; // the caller's own fade
 }
 
 void SetWeatherPalStateIdle(void)

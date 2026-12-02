@@ -79,6 +79,8 @@ struct Weather
     u8 taskId;
     u8 fadeInFirstFrame;
     u8 fadeInTimer;
+    bool8 fadeOutWithWeather; // the fade-out's colors are made by FadeOutScreenWithWeather
+    u8 fadeOutY;              // the gPaletteFade.y it last made them for
     u16 initStep;
     u16 finishStep;
     u8 currWeather;
