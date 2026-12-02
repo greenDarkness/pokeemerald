@@ -205,7 +205,7 @@ enum {
     MB_UNUSED_C8,
     MB_UNUSED_C9,
     MB_UNUSED_CA,
-    MB_UNUSED_CB,
+    MB_BED, // Entered from the sides, like MB_IMPASSABLE_SOUTH_AND_NORTH. A naps in it if it's the player's.
     MB_UNUSED_CC,
     MB_UNUSED_CD,
     MB_UNUSED_CE,

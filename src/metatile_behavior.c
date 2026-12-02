@@ -118,6 +118,7 @@ static const u8 sTileBitAttributes[NUM_METATILE_BEHAVIORS] =
     [MB_HOLDS_LARGE_DECORATION]          = TILE_FLAG_UNUSED,
     [MB_SECRET_BASE_TV_SHIELD]           = TILE_FLAG_UNUSED,
     [MB_PLAYER_ROOM_PC_ON]               = TILE_FLAG_UNUSED,
+    [MB_BED]                             = TILE_FLAG_UNUSED,
     [MB_MUDDY_SLOPE]                     = TILE_FLAG_UNUSED,
     [MB_BUMPY_SLOPE]                     = TILE_FLAG_UNUSED,
     [MB_CRACKED_FLOOR]                   = TILE_FLAG_UNUSED,
@@ -491,6 +492,14 @@ bool8 MetatileBehavior_IsPlayerFacingTVScreen(u8 metatileBehavior, u8 playerDir)
 bool8 MetatileBehavior_IsPC(u8 metatileBehavior)
 {
     if (metatileBehavior == MB_PC)
+        return TRUE;
+    else
+        return FALSE;
+}
+
+bool8 MetatileBehavior_IsBed(u8 metatileBehavior)
+{
+    if (metatileBehavior == MB_BED)
         return TRUE;
     else
         return FALSE;
@@ -959,7 +968,8 @@ bool8 MetatileBehavior_IsNorthBlocked(u8 metatileBehavior)
     if (metatileBehavior == MB_IMPASSABLE_NORTH
      || metatileBehavior == MB_IMPASSABLE_NORTHEAST
      || metatileBehavior == MB_IMPASSABLE_NORTHWEST
-     || metatileBehavior == MB_IMPASSABLE_SOUTH_AND_NORTH)
+     || metatileBehavior == MB_IMPASSABLE_SOUTH_AND_NORTH
+     || metatileBehavior == MB_BED)
         return TRUE;
     else
         return FALSE;
@@ -970,7 +980,8 @@ bool8 MetatileBehavior_IsSouthBlocked(u8 metatileBehavior)
     if (metatileBehavior == MB_IMPASSABLE_SOUTH
      || metatileBehavior == MB_IMPASSABLE_SOUTHEAST
      || metatileBehavior == MB_IMPASSABLE_SOUTHWEST
-     || metatileBehavior == MB_IMPASSABLE_SOUTH_AND_NORTH)
+     || metatileBehavior == MB_IMPASSABLE_SOUTH_AND_NORTH
+     || metatileBehavior == MB_BED)
         return TRUE;
     else
         return FALSE;

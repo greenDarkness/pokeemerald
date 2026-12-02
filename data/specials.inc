@@ -607,6 +607,8 @@ gSpecials::
 	def_special NpcFacePlayerEmoteHeart
 	def_special NpcFacePlayerEmoteQuest   
 	def_special GetScriptTimeOfDay
+	def_special BufferNapEnd
+	def_special TakeNap
 	def_special StartPokemonQuizSpeed
 	def_special GeneratePokemonQuizQuestion
 	def_special ShowPokemonQuizChoiceMenu, waitstate=1

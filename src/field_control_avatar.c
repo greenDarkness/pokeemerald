@@ -58,6 +58,7 @@ static const u8 *GetInteractedObjectEventScript(struct MapPosition *, u8, u8);
 static const u8 *GetInteractedBackgroundEventScript(struct MapPosition *, u8, u8);
 static const u8 *GetInteractedMetatileScript(struct MapPosition *, u8, u8);
 static const u8 *GetInteractedWaterScript(struct MapPosition *, u8, u8);
+static const u8 *GetStoodOnMetatileScript(void);
 static bool32 TrySetupDiveDownScript(void);
 static bool32 TrySetupDiveEmergeScript(void);
 static bool32 TryStartHMObstacleScript(struct MapPosition *, u16, u8, u8);
@@ -296,6 +297,30 @@ static const u8 *GetInteractionScript(struct MapPosition *position, u8 metatileB
     if (script != NULL)
         return script;
 
+    return GetStoodOnMetatileScript();
+}
+
+// The player's own bedrooms. Of Littleroot's two, it's the one in the house of their gender.
+static bool32 IsInPlayersBedroom(void)
+{
+    switch ((gSaveBlock1Ptr->location.mapGroup << 8) | gSaveBlock1Ptr->location.mapNum)
+    {
+    case MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_2F:
+        return gSaveBlock2Ptr->playerGender == MALE;
+    case MAP_LITTLEROOT_TOWN_MAYS_HOUSE_2F:
+        return gSaveBlock2Ptr->playerGender == FEMALE;
+    case MAP_PALLET_TOWN_PLAYERS_HOUSE_2F:
+    case MAP_NEW_BARK_TOWN_PLAYERS_HOUSE_2F:
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// With nothing to interact with ahead, A is for what the player is on.
+static const u8 *GetStoodOnMetatileScript(void)
+{
+    if (MetatileBehavior_IsBed(GetPlayerCurMetatileBehavior(0)) && IsInPlayersBedroom())
+        return EventScript_PlayersBed;
     return NULL;
 }
 

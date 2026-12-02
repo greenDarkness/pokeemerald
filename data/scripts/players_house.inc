@@ -101,6 +101,37 @@ PlayersHouse_2F_EventScript_SetWallClock::
 	special StartWallClock
 	return
 
+@ A pressed while in the bed (MB_BED) of the player's own room
+EventScript_PlayersBed::
+	lockall
+	special BufferNapEnd
+	specialvar VAR_RESULT, GetScriptTimeOfDay
+	goto_if_eq VAR_RESULT, SCRIPT_TIME_NIGHT, EventScript_PlayersBed_AskSleep
+	msgbox PlayersHouse_2F_Text_TakeANap, MSGBOX_YESNO
+	goto EventScript_PlayersBed_Answered
+EventScript_PlayersBed_AskSleep:
+	msgbox PlayersHouse_2F_Text_Sleep, MSGBOX_YESNO
+EventScript_PlayersBed_Answered:
+	goto_if_eq VAR_RESULT, NO, EventScript_PlayersBed_End
+	closemessage
+	fadescreen FADE_TO_BLACK
+	special TakeNap
+	delay 60
+	fadescreen FADE_FROM_BLACK
+	msgbox PlayersHouse_2F_Text_Napped, MSGBOX_DEFAULT
+EventScript_PlayersBed_End::
+	releaseall
+	end
+
+PlayersHouse_2F_Text_TakeANap:
+	.string "Take a nap?$"
+
+PlayersHouse_2F_Text_Sleep:
+	.string "Sleep?$"
+
+PlayersHouse_2F_Text_Napped:
+	.string "{PLAYER} {STR_VAR_2} until {STR_VAR_1}.$"
+
 LittlerootTown_BrendansHouse_1F_EventScript_WallCalendar::
 	lockall
 	setvar VAR_0x8004, MALE

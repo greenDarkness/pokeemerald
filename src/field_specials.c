@@ -4,6 +4,7 @@
 #include "battle_tower.h"
 #include "berry.h"
 #include "cable_club.h"
+#include "clock.h"
 #include "daily_hidden_items.h"
 #include "data.h"
 #include "daycare.h"
@@ -5698,6 +5699,57 @@ u16 GetScriptTimeOfDay(void)
     default:
         return SCRIPT_TIME_NIGHT;
     }
+}
+
+// A nap in the player's bed (EventScript_PlayersBed) lasts until the next time of day starts:
+// morning, then day, then night.
+
+static const u8 sText_NapUntilMorning[] = _("morning");
+static const u8 sText_NapUntilDay[]     = _("daytime");
+static const u8 sText_NapUntilNight[]   = _("nightfall");
+static const u8 sText_Napped[]          = _("napped");
+static const u8 sText_Slept[]           = _("slept");
+
+// For the bed's message after the nap: what it lasted until, and whether it was a night's sleep.
+void BufferNapEnd(void)
+{
+    RtcCalcLocalTime();
+    StringCopy(gStringVar2, sText_Napped);
+    switch (GetTimeOfDayForHour(gLocalTime.hours))
+    {
+    case TIME_OF_DAY_NIGHT:
+        StringCopy(gStringVar1, sText_NapUntilMorning);
+        StringCopy(gStringVar2, sText_Slept);
+        break;
+    case TIME_OF_DAY_MORNING:
+        StringCopy(gStringVar1, sText_NapUntilDay);
+        break;
+    default:
+        StringCopy(gStringVar1, sText_NapUntilNight);
+        break;
+    }
+}
+
+void TakeNap(void)
+{
+    s32 days, hours;
+    u8 timeOfDay;
+
+    RtcCalcLocalTime();
+    days = gLocalTime.days;
+    hours = gLocalTime.hours;
+    timeOfDay = GetTimeOfDayForHour(hours);
+    // An hour at a time: past midnight the season can be another one, with its own hours
+    do
+    {
+        if (++hours == HOURS_PER_DAY)
+        {
+            hours = 0;
+            days++;
+        }
+        RtcCalcLocalTimeOffset(days, hours, 0, 0);
+    } while (GetTimeOfDayForHour(hours) == timeOfDay);
+    DoTimeBasedEvents();
 }
 
 // Returns a deterministic TM index in [0, NUM_TMS_FOR_BOY) based on the
