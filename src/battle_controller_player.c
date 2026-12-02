@@ -660,6 +660,12 @@ static void HandleInputChooseMove(void)
             gBattlerControllerFuncs[gActiveBattler] = HandleMoveSwitching;
         }
     }
+    else if (JOY_NEW(START_BUTTON))
+    {
+        // As on the action menu
+        SwapHpBarsWithHpText();
+        ToggleConditionDisplays();
+    }
 }
 
 static u32 UNUSED HandleMoveInputUnused(void)
