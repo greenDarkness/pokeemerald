@@ -5241,7 +5241,7 @@ bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item, u8 partyIndex, u8 mov
     u8 effectFlags;
     s8 evChange;
     u16 evCount;
-    u32 healPercent = 100;
+    bool32 overdrawnHealFails = FALSE;
 
     sStatIncreaseItemStatChanged = FALSE;
     sStatIncreaseItemStatusRestored = FALSE;
@@ -5316,23 +5316,22 @@ bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item, u8 partyIndex, u8 mov
         itemEffect = gItemEffectTable[item - ITEM_POTION];
     }
 
-    // The player can't afford the item: restoring HP and its other effects are rolled separately.
+    // The player can't afford the item: it fails on as many of 32 rolls as the IP they are short by,
+    // on half of them at most. Restoring HP and its other effects are rolled separately.
     // The IP is only taken once the item is used (HandleAction_UseItem).
     if (gMain.inBattle && !usedByAI)
     {
         u32 ipCost = GetItemIPCost(item);
         u32 ip = GetPlayerIP();
 
-        if (ipCost > ip + ITEM_OVERDRAFT_LIMIT)
+        if (ipCost > ip)
         {
-            healPercent = (Random() % 2) ? 50 : 0;
-            sOverdrawnEffectsFail = Random() % 2;
-        }
-        else if (ipCost > ip)
-        {
-            // The same roll as a move's damage; the other effects fail on 7 of its 16 outcomes
-            healPercent = 100 - (Random() % 16);
-            sOverdrawnEffectsFail = (Random() % 16) < 7;
+            u32 shortfall = ipCost - ip;
+
+            if (shortfall > ITEM_OVERDRAFT_LIMIT)
+                shortfall = ITEM_OVERDRAFT_LIMIT;
+            overdrawnHealFails = (Random() % (2 * ITEM_OVERDRAFT_LIMIT)) < shortfall;
+            sOverdrawnEffectsFail = (Random() % (2 * ITEM_OVERDRAFT_LIMIT)) < shortfall;
         }
     }
 
@@ -5675,7 +5674,7 @@ bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item, u8 partyIndex, u8 mov
                                 itemEffectParam++;
                                 break;
                             }
-                            if (healPercent == 0)
+                            if (overdrawnHealFails)
                             {
                                 sOverdraftResult |= ITEM_OVERDRAFT_HP_FAILED;
                                 itemEffectParam++;
@@ -5727,20 +5726,13 @@ bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item, u8 partyIndex, u8 mov
                         // Only restore HP if not at max health
                         if (GetMonData(mon, MON_DATA_MAX_HP, NULL) != GetMonData(mon, MON_DATA_HP, NULL))
                         {
-                            if (healPercent == 0)
+                            if (overdrawnHealFails)
                             {
                                 sOverdraftResult |= ITEM_OVERDRAFT_HP_FAILED;
                                 break;
                             }
                             if (!usedByAI)
                             {
-                                if (healPercent != 100)
-                                {
-                                    dataUnsigned = dataUnsigned * healPercent / 100;
-                                    if (dataUnsigned == 0)
-                                        dataUnsigned = 1;
-                                }
-
                                 // Restore HP
                                 dataUnsigned = GetMonData(mon, MON_DATA_HP, NULL) + dataUnsigned;
                                 if (dataUnsigned > GetMonData(mon, MON_DATA_MAX_HP, NULL))

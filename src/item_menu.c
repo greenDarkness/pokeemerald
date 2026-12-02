@@ -1532,7 +1532,7 @@ static void BagMenu_PrintCursor(u8 listTaskId, u8 colorIndex)
 }
 
 // The color for the name of an item whose menu is open in battle: dark red if the player lacks the IP for it,
-// light red if they are short by so much that it's likely to fail (see PokemonUseItemEffects)
+// light red if they are short by more than the IP at which it's likeliest to fail (see PokemonUseItemEffects)
 static u8 GetBattleItemNameColor(u16 itemId)
 {
     u32 ipCost = GetItemIPCost(itemId);
