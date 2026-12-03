@@ -1376,6 +1376,20 @@
 	various BS_ATTACKER, VARIOUS_GET_WHITEOUT_MONEY_LOSS
 	.endm
 
+	@ The three steps of BattleScript_ShowSpreadHits. The last one goes on with the script of
+	@ the first of the hits that were put aside.
+	.macro showspreadhitanimations
+	various BS_ATTACKER, VARIOUS_SHOW_SPREAD_HIT_ANIMATIONS
+	.endm
+
+	.macro showspreadhealthbars
+	various BS_ATTACKER, VARIOUS_SHOW_SPREAD_HEALTH_BARS
+	.endm
+
+	.macro resumespreadhit
+	various BS_ATTACKER, VARIOUS_RESUME_SPREAD_HIT
+	.endm
+
 @ helpful macros
 	.macro setstatchanger stat:req, stages:req, down:req
 	setbyte sSTATCHANGER, \stat | \stages << 4 | \down << 7

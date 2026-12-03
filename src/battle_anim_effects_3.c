@@ -1199,7 +1199,7 @@ static void AnimBlackSmoke_Step(struct Sprite *sprite)
     {
         sprite->x2 = sprite->data[2] >> 8;
         sprite->data[2] += sprite->data[0];
-        sprite->invisible ^= 1;
+        FlickerAnimSprite(sprite);
         sprite->data[1]--;
     }
     else

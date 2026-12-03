@@ -137,6 +137,11 @@
 #define OPTIONS_BATTLE_STYLE_SHIFT 0
 #define OPTIONS_BATTLE_STYLE_SET 1
 
+// The option menu's choices, kept as optionsBattleSceneFast and optionsBattleSceneOff
+#define OPTIONS_BATTLE_SCENE_ON 0
+#define OPTIONS_BATTLE_SCENE_FAST 1
+#define OPTIONS_BATTLE_SCENE_OFF 2
+
 #define DIR_NONE        0
 #define DIR_SOUTH       1
 #define DIR_NORTH       2

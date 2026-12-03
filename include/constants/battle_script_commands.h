@@ -108,6 +108,9 @@
 #define VARIOUS_SET_NEW_MOVES_FLAG              27
 #define VARIOUS_CAUGHT_MON_GETS_OVERRIDE_NAME    28
 #define VARIOUS_GET_WHITEOUT_MONEY_LOSS         29
+#define VARIOUS_SHOW_SPREAD_HIT_ANIMATIONS      30
+#define VARIOUS_SHOW_SPREAD_HEALTH_BARS         31
+#define VARIOUS_RESUME_SPREAD_HIT               32
 
 // Cmd_manipulatedmg
 #define DMG_CHANGE_SIGN            0

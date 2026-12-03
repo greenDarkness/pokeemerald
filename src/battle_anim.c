@@ -107,7 +107,7 @@ EWRAM_DATA static u16 sSoundAnimFramesToWait = 0;
 EWRAM_DATA static u8 sMonAnimTaskIdArray[2] = {0};
 EWRAM_DATA u8 gAnimMoveTurn = 0;
 EWRAM_DATA static u8 sAnimBackgroundFadeState = 0;
-EWRAM_DATA static u16 sAnimMoveIndex = 0; // Set but unused.
+EWRAM_DATA static u16 sAnimMoveIndex = 0; // The move whose animation is running, 0 for any other animation
 EWRAM_DATA u8 gBattleAnimAttacker = 0;
 EWRAM_DATA u8 gBattleAnimTarget = 0;
 EWRAM_DATA u16 gAnimBattlerSpecies[MAX_BATTLERS_COUNT] = {0};
@@ -263,6 +263,15 @@ void LaunchBattleAnimation(const u8 *const animsTable[], u16 tableId, bool8 isMo
     gBattle_WIN1V = 0;
 }
 
+// For a sprite that flickers by being shown on every other frame. With Battle Scene: FAST the
+// scene is run more than once between two frames (see GetExtraSceneTicks), and a sprite that
+// changed every time would be left the same on each frame shown: it only does on the last.
+void FlickerAnimSprite(struct Sprite *sprite)
+{
+    if (!IsExtraBattleSceneTick())
+        sprite->invisible ^= 1;
+}
+
 void DestroyAnimSprite(struct Sprite *sprite)
 {
     FreeSpriteOamMatrix(sprite);
@@ -329,6 +338,15 @@ static void RunAnimScriptCommand(void)
     {
         sScriptCmdTable[sBattleAnimScriptPtr[0]]();
     } while (sAnimFramesToWait == 0 && gAnimScriptActive);
+}
+
+// Runs the script of a move's animation once more than its battler's controller does every
+// frame, for Battle Scene: FAST (see GetExtraSceneTicks). The scripts of the other animations
+// are run by tasks, which that already runs more often.
+void RunMoveAnimScriptExtraFrame(void)
+{
+    if (gAnimScriptActive && sAnimMoveIndex != 0)
+        gAnimScriptCallback();
 }
 
 static void Cmd_loadspritegfx(void)

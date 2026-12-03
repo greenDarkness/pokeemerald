@@ -650,7 +650,7 @@ static void AnimIceEffectParticle(struct Sprite *sprite)
 
 static void AnimFlickerIceEffectParticle(struct Sprite *sprite)
 {
-    sprite->invisible ^= 1;
+    FlickerAnimSprite(sprite);
     sprite->data[0] += 1;
     if (sprite->data[0] == 20)
         DestroySpriteAndMatrix(sprite);

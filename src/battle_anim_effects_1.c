@@ -2684,7 +2684,7 @@ static void AnimTranslateLinearSingleSineWave_Step(struct Sprite *sprite)
 
     if (sprite->oam.affineParam && sprite->data[0])
     {
-        sprite->invisible ^= 1;
+        FlickerAnimSprite(sprite);
         sprite->oam.affineParam++;
         if (sprite->oam.affineParam == 30)
             destroy = TRUE;

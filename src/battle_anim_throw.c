@@ -1512,7 +1512,7 @@ static void MakeCaptureStars(struct Sprite *sprite)
 
 static void SpriteCB_CaptureStar_Flicker(struct Sprite *sprite)
 {
-    sprite->invisible = !sprite->invisible;
+    FlickerAnimSprite(sprite);
     if (TranslateAnimHorizontalArc(sprite))
         DestroySprite(sprite);
 }

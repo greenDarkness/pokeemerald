@@ -43,6 +43,8 @@ struct MultiPartnerMenuPokemon
 
 void CB2_InitBattle(void);
 void BattleMainCB2(void);
+bool32 IsBattleSceneFast(void);
+bool32 IsExtraBattleSceneTick(void);
 void CB2_QuitRecordedBattle(void);
 void VBlankCB_Battle(void);
 void SpriteCB_VsLetterDummy(struct Sprite *sprite);

@@ -1913,8 +1913,66 @@ static void CB2_HandleStartMultiBattle(void)
     }
 }
 
+// The option menu's Battle Scene: FAST. Battles then start quicker, what moves on screen does
+// so faster (see GetExtraSceneTicks), HP bars drain faster and a move that hits several battlers
+// shows all its hits together (see TryPutAsideSpreadHit). Never in a link battle, and a
+// recorded battle is played back the way it was fought: the last of those changes the order a
+// move's targets are dealt with, and with it what the RNG gives each.
+bool32 IsBattleSceneFast(void)
+{
+    if (gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED_LINK))
+        return FALSE;
+    if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+        return GetBattleSceneFastInRecordedBattle();
+    return gSaveBlock2Ptr->optionsBattleSceneFast;
+}
+
+// How much faster the battle scene moves with FAST, in percent
+#define FAST_SCENE_SPEEDUP 100
+
+static EWRAM_DATA u8 sExtraSceneTicks = 0; // in hundredths, what GetExtraSceneTicks has yet to hand out
+static EWRAM_DATA bool8 sIsExtraSceneTick = FALSE;
+
+// How many more times than usual to run this frame what makes the scene move: sprites, tasks,
+// palette fades and the script of a move's animation. Text, the HP bars and the waits of the
+// battle scripts keep their pace, and so does everything while the player is picking what to do
+// or playing the catch minigame, which lasts as long as the ball's animation does.
+static u32 GetExtraSceneTicks(void)
+{
+    u32 ticks;
+
+    if (!IsBattleSceneFast() || gBattleMainFunc == HandleTurnActionSelectionState || CatchMinigame_AreIconsVisible())
+    {
+        sExtraSceneTicks = 0;
+        return 0;
+    }
+
+    sExtraSceneTicks += FAST_SCENE_SPEEDUP;
+    ticks = sExtraSceneTicks / 100;
+    sExtraSceneTicks %= 100;
+    return ticks;
+}
+
+// Whether the scene is being run ahead of the frame that will be shown (see GetExtraSceneTicks)
+bool32 IsExtraBattleSceneTick(void)
+{
+    return sIsExtraSceneTick;
+}
+
 void BattleMainCB2(void)
 {
+    u32 extraTicks;
+
+    sIsExtraSceneTick = TRUE;
+    for (extraTicks = GetExtraSceneTicks(); extraTicks != 0; extraTicks--)
+    {
+        AnimateSprites();
+        UpdatePaletteFade();
+        RunTasks();
+        RunMoveAnimScriptExtraFrame();
+    }
+    sIsExtraSceneTick = FALSE;
+
     AnimateSprites();
     BuildOamBuffer();
     RunTextPrinters();
@@ -3485,6 +3543,7 @@ static void BattleStartClearSetData(void)
     }
 
     gBattleScripting.battleStyle = gSaveBlock2Ptr->optionsBattleStyle;
+    ResetSpreadHits();
 
     gMultiHitCounter = 0;
     gBattleOutcome = 0;
@@ -3886,12 +3945,22 @@ static void BattleIntroDrawTrainersOrMonsSprites(void)
     gBattleMainFunc = BattleIntroDrawPartySummaryScreens;
 }
 
+// Whether the intro of a wild battle can go on to the message that the Pokémon appeared.
+// Battle Scene: FAST has it come up as soon as the player's side is there to show it, while the
+// wild Pokémon is still going through its animation and cry.
+static bool32 IsReadyForWildMonMessage(void)
+{
+    if (IsBattleSceneFast())
+        return !(gBattleControllerExecFlags & gBitTable[GetBattlerAtPosition(B_POSITION_PLAYER_LEFT)]);
+    return gBattleControllerExecFlags == 0;
+}
+
 static void BattleIntroDrawPartySummaryScreens(void)
 {
     s32 i;
     struct HpAndStatus hpStatus[PARTY_SIZE];
 
-    if (gBattleControllerExecFlags)
+    if (gBattleTypeFlags & BATTLE_TYPE_TRAINER ? gBattleControllerExecFlags != 0 : !IsReadyForWildMonMessage())
         return;
 
     if (gBattleTypeFlags & BATTLE_TYPE_TRAINER)
@@ -3971,10 +4040,10 @@ static void BattleIntroPrintTrainerWantsToBattle(void)
 
 static void BattleIntroPrintWildMonAttacked(void)
 {
-    if (gBattleControllerExecFlags == 0)
+    if (IsReadyForWildMonMessage())
     {
         gBattleMainFunc = BattleIntroPrintPlayerSendsOut;
-        PrepareStringBattle(STRINGID_INTROMSG, 0);
+        PrepareStringBattle(STRINGID_INTROMSG, GetBattlerAtPosition(B_POSITION_PLAYER_LEFT));
     }
 }
 

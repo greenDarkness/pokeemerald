@@ -1032,7 +1032,7 @@ static void AnimFlashingHitSplat(struct Sprite *sprite)
 
 static void AnimFlashingHitSplat_Step(struct Sprite *sprite)
 {
-    sprite->invisible ^= 1;
+    FlickerAnimSprite(sprite);
     if (sprite->data[0]++ > 12)
         DestroyAnimSprite(sprite);
 }

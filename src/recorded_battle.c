@@ -51,6 +51,7 @@ struct RecordedBattleSave
     u8 frontierBrainSymbol;
     u8 battleScene:1;
     u8 textSpeed:3;
+    u8 battleSceneFast:1; // (a bit that was always 0 in the battles saved before it)
     u32 AI_scripts;
     u8 recordMixFriendName[PLAYER_NAME_LENGTH + 1];
     u8 recordMixFriendClass;
@@ -80,6 +81,7 @@ EWRAM_DATA static MainCallback sCallback2_AfterRecordedBattle = NULL;
 EWRAM_DATA u8 gRecordedBattleMultiplayerId = 0;
 EWRAM_DATA static u8 sFrontierPassFlag = 0;
 EWRAM_DATA static u8 sBattleScene = 0;
+EWRAM_DATA static bool8 sBattleSceneFast = FALSE;
 EWRAM_DATA static u8 sTextSpeed = 0;
 EWRAM_DATA static u32 sBattleFlags = 0;
 EWRAM_DATA static u32 sAI_Scripts = 0;
@@ -387,6 +389,8 @@ bool32 MoveRecordedBattleToSaveData(void)
     battleSave->frontierFacility = sFrontierFacility;
     battleSave->frontierBrainSymbol = sFrontierBrainSymbol;
     battleSave->battleScene = gSaveBlock2Ptr->optionsBattleSceneOff;
+    // The order a move's targets are dealt with depends on it, and with that what the RNG gives
+    battleSave->battleSceneFast = gSaveBlock2Ptr->optionsBattleSceneFast && !(sBattleFlags & BATTLE_TYPE_LINK);
     battleSave->textSpeed = gSaveBlock2Ptr->optionsTextSpeed;
     battleSave->AI_scripts = sAI_Scripts;
 
@@ -563,6 +567,7 @@ static void SetVariablesForRecordedBattle(struct RecordedBattleSave *src)
     sFrontierFacility = src->frontierFacility;
     sFrontierBrainSymbol = src->frontierBrainSymbol;
     sBattleScene = src->battleScene;
+    sBattleSceneFast = src->battleSceneFast;
     sTextSpeed = src->textSpeed;
     sAI_Scripts = src->AI_scripts;
 
@@ -680,6 +685,11 @@ u8 RecordedBattle_GetFrontierPassFlag(void)
 u8 GetBattleSceneInRecordedBattle(void)
 {
     return sBattleScene;
+}
+
+bool8 GetBattleSceneFastInRecordedBattle(void)
+{
+    return sBattleSceneFast;
 }
 
 u8 GetTextSpeedInRecordedBattle(void)

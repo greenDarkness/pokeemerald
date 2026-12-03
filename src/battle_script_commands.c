@@ -87,6 +87,12 @@ const double sRelativePartyScaling[27] =
 };
 
 static bool8 IsTwoTurnsMove(u16 move);
+static void MoveValuesCleanUp(void);
+static bool32 TryPutAsideSpreadHit(void);
+static u32 TryContinueSpreadHits(void);
+static void ShowSpreadHitAnimations(void);
+static void ShowSpreadHealthBars(void);
+static void ResumeNextSpreadHit(void);
 static void TrySetDestinyBondToHappen(void);
 static u8 AttacksThisTurn(u8 battler, u16 move); // Note: returns 1 if it's a charging turn, otherwise 2.
 static void CheckWonderGuardAndLevitate(void);
@@ -978,6 +984,278 @@ static const u8 sBattlePalaceNatureToFlavorTextId[NUM_NATURES] =
     [NATURE_CAREFUL] = B_MSG_GROWL_DEEPLY,
     [NATURE_QUIRKY]  = B_MSG_EAGER_FOR_MORE,
 };
+
+// Battle Scene: FAST shows the hits of a move that strikes several battlers together: they
+// flash and their HP bars go down at the same time. For that the move's script is run for each
+// target only as far as hitanimation, where what it worked out for that target is put aside (a
+// SpreadHit) and the next target is started on. Once there are no more targets the hits are
+// shown by BattleScript_ShowSpreadHits, and the script is taken up again where it was left for
+// each target in turn: the damage, the messages, the move's effect and fainting, as usual. A
+// target that the move misses or does nothing to never gets to hitanimation and is dealt with
+// there and then.
+// What happens to each target is what would have happened anyway. Only the order changes:
+// accuracy and damage are rolled for every target before the first one's effects are.
+struct SpreadHit
+{
+    const u8 *instr; // where to take the script up again, past hitanimation
+    s32 damage;
+    u8 target;
+    u8 scriptStackSize;
+    u8 moveResultFlags;
+    u8 critMultiplier;
+    u8 missType;
+    u8 moveEffect;
+    u8 dmgMultiplier;
+    u8 lastUsedAbility;
+    bool8 hpBarShown;
+};
+
+enum
+{
+    SPREAD_HITS_NONE,
+    SPREAD_HITS_COLLECTING, // going through the targets, with a hit put aside
+    SPREAD_HITS_RESUMING,   // the hits have been shown, their scripts are being finished
+};
+
+// What TryContinueSpreadHits tells the command that moves on to a move's next target
+enum
+{
+    SPREAD_NOT_IN_USE, // carry on as usual
+    SPREAD_CONTINUED,  // the script has been pointed somewhere else
+    SPREAD_FINISHED,   // every target has been dealt with
+};
+
+struct SpreadHits
+{
+    u8 state;
+    u8 count;
+    u8 next; // the hit to resume
+    u8 moveendState; // as it was when the first hit was put aside
+    bool8 skipHealthbarUpdate; // the target's bar has moved already
+    struct SpreadHit hits[MAX_BATTLERS_COUNT - 1];
+};
+
+static EWRAM_DATA struct SpreadHits sSpreadHits = {0};
+
+void ResetSpreadHits(void)
+{
+    sSpreadHits.state = SPREAD_HITS_NONE;
+    sSpreadHits.count = 0;
+    sSpreadHits.next = 0;
+    sSpreadHits.skipHealthbarUpdate = FALSE;
+}
+
+// The part repeated for every target in the script of a move that goes through its targets
+// itself, with jumpifnexttargetvalid. NULL for any other move, including those that hit both
+// foes: their whole script is run again for the second one (see MOVEEND_NEXT_TARGET).
+static const u8 *GetMoveTargetLoopScript(void)
+{
+    if (gBattleMoves[gCurrentMove].target != MOVE_TARGET_FOES_AND_ALLY)
+        return NULL;
+
+    switch (gBattleMoves[gCurrentMove].effect)
+    {
+    case EFFECT_EARTHQUAKE:
+    case EFFECT_MAGNITUDE:
+        return BattleScript_HitsAllWithUndergroundBonusLoop;
+    case EFFECT_EXPLOSION:
+        return BattleScript_ExplosionLoop;
+    }
+    return NULL;
+}
+
+// Starts the script of a move that hits both foes over for the second of them
+static void RestartMoveForOtherFoe(u8 battler)
+{
+    gBattlerTarget = battler;
+    gHitMarker |= HITMARKER_NO_ATTACKSTRING;
+    gBattleScripting.moveendState = 0;
+    MoveValuesCleanUp();
+    BattleScriptPush(gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect]);
+    gBattlescriptCurrInstr = BattleScript_FlushMessageBox;
+}
+
+// Points the script at the move's next target after gBattlerTarget, the way jumpifnexttargetvalid
+// and MOVEEND_NEXT_TARGET would once they got to it. FALSE if there is none.
+static bool32 TryStartNextSpreadTarget(void)
+{
+    const u8 *loopScript = GetMoveTargetLoopScript();
+    u8 battler;
+
+    if (loopScript != NULL)
+    {
+        for (battler = gBattlerTarget + 1; battler < gBattlersCount; battler++)
+        {
+            if (battler != gBattlerAttacker && !(gAbsentBattlerFlags & gBitTable[battler]))
+                break;
+        }
+        if (battler >= gBattlersCount)
+            return FALSE;
+
+        gBattlerTarget = battler;
+        // (these scripts only get anything out of moveend for the first target they deal with,
+        // which is put right when that one is resumed)
+        gBattleScripting.moveendState = MOVEEND_COUNT;
+        gBattlescriptCurrInstr = loopScript;
+        return TRUE;
+    }
+
+    if (gBattleMoves[gCurrentMove].target == MOVE_TARGET_BOTH
+     && !(gHitMarker & (HITMARKER_UNABLE_TO_USE_MOVE | HITMARKER_NO_ATTACKSTRING))
+     && !gProtectStructs[gBattlerAttacker].chargingTurn)
+    {
+        battler = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gBattlerTarget)));
+        if (gBattleMons[battler].hp != 0)
+        {
+            RestartMoveForOtherFoe(battler);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static void StartShowingSpreadHits(void)
+{
+    sSpreadHits.state = SPREAD_HITS_RESUMING;
+    sSpreadHits.next = 0;
+    gBattlescriptCurrInstr = BattleScript_ShowSpreadHits;
+}
+
+// At hitanimation, for a target the move is about to hit. TRUE if the hit was put aside to be
+// shown along with those on the move's other targets, the script then points somewhere else.
+static bool32 TryPutAsideSpreadHit(void)
+{
+    struct SpreadHit *hit;
+
+    if (gBattlescriptCurrInstr[1] != BS_TARGET
+     || sSpreadHits.state == SPREAD_HITS_RESUMING
+     || sSpreadHits.count == ARRAY_COUNT(sSpreadHits.hits)
+     || !(gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
+     || (gBattleMoves[gCurrentMove].target != MOVE_TARGET_BOTH && GetMoveTargetLoopScript() == NULL)
+     || !IsBattleSceneFast())
+        return FALSE;
+
+    hit = &sSpreadHits.hits[sSpreadHits.count];
+    hit->instr = gBattlescriptCurrInstr + 2;
+    hit->scriptStackSize = gBattleResources->battleScriptsStack->size;
+    hit->target = gBattlerTarget;
+    hit->damage = gBattleMoveDamage;
+    hit->moveResultFlags = gMoveResultFlags;
+    hit->critMultiplier = gCritMultiplier;
+    hit->missType = gBattleCommunication[MISS_TYPE];
+    hit->moveEffect = gBattleCommunication[MOVE_EFFECT_BYTE];
+    hit->dmgMultiplier = gBattleScripting.dmgMultiplier;
+    hit->lastUsedAbility = gLastUsedAbility;
+    hit->hpBarShown = FALSE;
+
+    if (sSpreadHits.state == SPREAD_HITS_NONE)
+    {
+        sSpreadHits.moveendState = gBattleScripting.moveendState;
+        // With no other target left this is a hit like any other
+        if (!TryStartNextSpreadTarget())
+            return FALSE;
+        sSpreadHits.state = SPREAD_HITS_COLLECTING;
+        sSpreadHits.count = 1;
+    }
+    else
+    {
+        sSpreadHits.count++;
+        if (!TryStartNextSpreadTarget())
+            StartShowingSpreadHits();
+    }
+    return TRUE;
+}
+
+// Where the script of a move would go on to its next target (jumpifnexttargetvalid and
+// MOVEEND_NEXT_TARGET), while there are hits put aside. Returns one of SPREAD_*.
+static u32 TryContinueSpreadHits(void)
+{
+    sSpreadHits.skipHealthbarUpdate = FALSE;
+
+    switch (sSpreadHits.state)
+    {
+    case SPREAD_HITS_COLLECTING:
+        // The script got here without passing hitanimation: nothing to show for this target
+        if (!TryStartNextSpreadTarget())
+            StartShowingSpreadHits();
+        return SPREAD_CONTINUED;
+    case SPREAD_HITS_RESUMING:
+        if (sSpreadHits.next < sSpreadHits.count)
+        {
+            ResumeNextSpreadHit();
+            return SPREAD_CONTINUED;
+        }
+        ResetSpreadHits();
+        return SPREAD_FINISHED;
+    }
+    return SPREAD_NOT_IN_USE;
+}
+
+static void ShowSpreadHitAnimations(void)
+{
+    s32 i;
+
+    for (i = 0; i < sSpreadHits.count; i++)
+    {
+        gActiveBattler = sSpreadHits.hits[i].target;
+        // (as in hitanimation)
+        if (!(gHitMarker & HITMARKER_IGNORE_SUBSTITUTE) || !(gBattleMons[gActiveBattler].status2 & STATUS2_SUBSTITUTE) || gDisableStructs[gActiveBattler].substituteHP == 0)
+        {
+            BtlController_EmitHitAnimation(B_COMM_TO_CONTROLLER);
+            MarkBattlerForControllerExec(gActiveBattler);
+        }
+    }
+}
+
+static void ShowSpreadHealthBars(void)
+{
+    s32 i;
+
+    for (i = 0; i < sSpreadHits.count; i++)
+    {
+        struct SpreadHit *hit = &sSpreadHits.hits[i];
+
+        gActiveBattler = hit->target;
+        // A substitute that takes the hit is left to the target's own healthbarupdate, which says so
+        if (gBattleMons[gActiveBattler].status2 & STATUS2_SUBSTITUTE && gDisableStructs[gActiveBattler].substituteHP && !(gHitMarker & HITMARKER_IGNORE_SUBSTITUTE))
+            continue;
+
+        // (as in healthbarupdate)
+        BtlController_EmitHealthBarUpdate(B_COMM_TO_CONTROLLER, min(hit->damage, 10000));
+        MarkBattlerForControllerExec(gActiveBattler);
+        if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER && hit->damage > 0)
+            gBattleResults.playerMonWasDamaged = TRUE;
+        hit->hpBarShown = TRUE;
+    }
+}
+
+// Takes the script up again for the next of the hits put aside, where it left off at hitanimation
+static void ResumeNextSpreadHit(void)
+{
+    struct SpreadHit *hit = &sSpreadHits.hits[sSpreadHits.next];
+
+    // What moveend still has to do for this target
+    if (sSpreadHits.next == 0)
+        gBattleScripting.moveendState = sSpreadHits.moveendState;
+    else if (GetMoveTargetLoopScript() == NULL)
+        gBattleScripting.moveendState = 0;
+    sSpreadHits.next++;
+
+    gBattlerTarget = hit->target;
+    gBattleMoveDamage = hit->damage;
+    gMoveResultFlags = hit->moveResultFlags;
+    gCritMultiplier = hit->critMultiplier;
+    gBattleCommunication[MISS_TYPE] = hit->missType;
+    gBattleCommunication[MOVE_EFFECT_BYTE] = hit->moveEffect;
+    gBattleScripting.dmgMultiplier = hit->dmgMultiplier;
+    gLastUsedAbility = hit->lastUsedAbility;
+    // (cleared between two targets by MoveValuesCleanUp)
+    gHitMarker &= ~(HITMARKER_DESTINYBOND | HITMARKER_SYNCHRONIZE_EFFECT);
+    sSpreadHits.skipHealthbarUpdate = hit->hpBarShown;
+
+    gBattleResources->battleScriptsStack->size = hit->scriptStackSize;
+    gBattlescriptCurrInstr = hit->instr;
+}
 
 static void Cmd_attackcanceler(void)
 {
@@ -1939,7 +2217,12 @@ static void Cmd_healthbarupdate(void)
     {
         gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
 
-        if (gBattleMons[gActiveBattler].status2 & STATUS2_SUBSTITUTE && gDisableStructs[gActiveBattler].substituteHP && !(gHitMarker & HITMARKER_IGNORE_SUBSTITUTE))
+        if (sSpreadHits.skipHealthbarUpdate && gBattlescriptCurrInstr[1] == BS_TARGET)
+        {
+            // The bar went down along with the move's other targets' (see ShowSpreadHealthBars)
+            sSpreadHits.skipHealthbarUpdate = FALSE;
+        }
+        else if (gBattleMons[gActiveBattler].status2 & STATUS2_SUBSTITUTE && gDisableStructs[gActiveBattler].substituteHP && !(gHitMarker & HITMARKER_IGNORE_SUBSTITUTE))
         {
             PrepareStringBattle(STRINGID_SUBSTITUTEDAMAGED, gActiveBattler);
         }
@@ -5101,6 +5384,9 @@ static void Cmd_moveend(void)
             gBattleScripting.moveendState++;
             break;
         case MOVEEND_NEXT_TARGET: // For moves hitting two opposing Pokémon.
+            // (with Battle Scene: FAST the second one may have been started on already)
+            if (TryContinueSpreadHits() == SPREAD_CONTINUED)
+                return;
             if (!(gHitMarker & HITMARKER_UNABLE_TO_USE_MOVE) && gBattleTypeFlags & BATTLE_TYPE_DOUBLE
                 && !gProtectStructs[gBattlerAttacker].chargingTurn && gBattleMoves[gCurrentMove].target == MOVE_TARGET_BOTH
                 && !(gHitMarker & HITMARKER_NO_ATTACKSTRING))
@@ -5108,12 +5394,7 @@ static void Cmd_moveend(void)
                 u8 battler = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gBattlerTarget)));
                 if (gBattleMons[battler].hp != 0)
                 {
-                    gBattlerTarget = battler;
-                    gHitMarker |= HITMARKER_NO_ATTACKSTRING;
-                    gBattleScripting.moveendState = 0;
-                    MoveValuesCleanUp();
-                    BattleScriptPush(gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect]);
-                    gBattlescriptCurrInstr = BattleScript_FlushMessageBox;
+                    RestartMoveForOtherFoe(battler);
                     return;
                 }
                 else
@@ -6234,6 +6515,10 @@ static void Cmd_hitanimation(void)
     {
         gBattlescriptCurrInstr += 2;
     }
+    else if (TryPutAsideSpreadHit())
+    {
+        // Shown later, together with the hits on the move's other targets
+    }
     else if (!(gHitMarker & HITMARKER_IGNORE_SUBSTITUTE) || !(gBattleMons[gActiveBattler].status2 & STATUS2_SUBSTITUTE) || gDisableStructs[gActiveBattler].substituteHP == 0)
     {
         BtlController_EmitHitAnimation(B_COMM_TO_CONTROLLER);
@@ -7173,6 +7458,15 @@ static void Cmd_various(void)
         // This party member has moves to learn at the Move Relearner
         QueueMonFieldNotification(NOTIF_NEW_MOVES, &gPlayerParty[gBattleStruct->expGetterMonId], 0);
         break;
+    case VARIOUS_SHOW_SPREAD_HIT_ANIMATIONS:
+        ShowSpreadHitAnimations();
+        break;
+    case VARIOUS_SHOW_SPREAD_HEALTH_BARS:
+        ShowSpreadHealthBars();
+        break;
+    case VARIOUS_RESUME_SPREAD_HIT:
+        ResumeNextSpreadHit();
+        return;
     case VARIOUS_GET_WHITEOUT_MONEY_LOSS:
     {
         // Only buffered for the message: the money is taken by DoWhiteOut, after the battle
@@ -7278,6 +7572,16 @@ static void Cmd_setatkhptozero(void)
 static void Cmd_jumpifnexttargetvalid(void)
 {
     const u8 *jumpPtr = T1_READ_PTR(gBattlescriptCurrInstr + 1);
+
+    // (with Battle Scene: FAST the other targets may have been started on already)
+    switch (TryContinueSpreadHits())
+    {
+    case SPREAD_CONTINUED:
+        return;
+    case SPREAD_FINISHED:
+        gBattlescriptCurrInstr += 5;
+        return;
+    }
 
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
     {

@@ -3,6 +3,7 @@
 #include "bg.h"
 #include "gpu_regs.h"
 #include "international_string_util.h"
+#include "link.h"
 #include "main.h"
 #include "menu.h"
 #include "palette.h"
@@ -18,7 +19,7 @@
 
 #define tMenuSelection data[0]
 #define tTextSpeed data[1]
-#define tBattleSceneOff data[2]
+#define tBattleScene data[2] // OPTIONS_BATTLE_SCENE_*
 #define tBattleStyle data[3]
 #define tSound data[4]
 #define tButtonMode data[5]
@@ -56,6 +57,7 @@ static void Task_OptionMenuFadeOut(u8 taskId);
 static void HighlightOptionMenuItem(u8 selection);
 static u8 TextSpeed_ProcessInput(u8 selection);
 static void TextSpeed_DrawChoices(u8 selection);
+static u8 GetBattleSceneOption(void);
 static u8 BattleScene_ProcessInput(u8 selection);
 static void BattleScene_DrawChoices(u8 selection);
 static u8 BattleStyle_ProcessInput(u8 selection);
@@ -229,14 +231,14 @@ void CB2_InitOptionMenu(void)
 
         gTasks[taskId].tMenuSelection = 0;
         gTasks[taskId].tTextSpeed = gSaveBlock2Ptr->optionsTextSpeed;
-        gTasks[taskId].tBattleSceneOff = gSaveBlock2Ptr->optionsBattleSceneOff;
+        gTasks[taskId].tBattleScene = GetBattleSceneOption();
         gTasks[taskId].tBattleStyle = gSaveBlock2Ptr->optionsBattleStyle;
         gTasks[taskId].tSound = gSaveBlock2Ptr->optionsSound;
         gTasks[taskId].tButtonMode = gSaveBlock2Ptr->optionsButtonMode;
         gTasks[taskId].tWindowFrameType = gSaveBlock2Ptr->optionsWindowFrameType;
 
         TextSpeed_DrawChoices(gTasks[taskId].tTextSpeed);
-        BattleScene_DrawChoices(gTasks[taskId].tBattleSceneOff);
+        BattleScene_DrawChoices(gTasks[taskId].tBattleScene);
         BattleStyle_DrawChoices(gTasks[taskId].tBattleStyle);
         Sound_DrawChoices(gTasks[taskId].tSound);
         ButtonMode_DrawChoices(gTasks[taskId].tButtonMode);
@@ -302,11 +304,11 @@ static void Task_OptionMenuProcessInput(u8 taskId)
                 TextSpeed_DrawChoices(gTasks[taskId].tTextSpeed);
             break;
         case MENUITEM_BATTLESCENE:
-            previousOption = gTasks[taskId].tBattleSceneOff;
-            gTasks[taskId].tBattleSceneOff = BattleScene_ProcessInput(gTasks[taskId].tBattleSceneOff);
+            previousOption = gTasks[taskId].tBattleScene;
+            gTasks[taskId].tBattleScene = BattleScene_ProcessInput(gTasks[taskId].tBattleScene);
 
-            if (previousOption != gTasks[taskId].tBattleSceneOff)
-                BattleScene_DrawChoices(gTasks[taskId].tBattleSceneOff);
+            if (previousOption != gTasks[taskId].tBattleScene)
+                BattleScene_DrawChoices(gTasks[taskId].tBattleScene);
             break;
         case MENUITEM_BATTLESTYLE:
             previousOption = gTasks[taskId].tBattleStyle;
@@ -351,7 +353,8 @@ static void Task_OptionMenuProcessInput(u8 taskId)
 static void Task_OptionMenuSave(u8 taskId)
 {
     gSaveBlock2Ptr->optionsTextSpeed = gTasks[taskId].tTextSpeed;
-    gSaveBlock2Ptr->optionsBattleSceneOff = gTasks[taskId].tBattleSceneOff;
+    gSaveBlock2Ptr->optionsBattleSceneOff = (gTasks[taskId].tBattleScene == OPTIONS_BATTLE_SCENE_OFF);
+    gSaveBlock2Ptr->optionsBattleSceneFast = (gTasks[taskId].tBattleScene == OPTIONS_BATTLE_SCENE_FAST);
     gSaveBlock2Ptr->optionsBattleStyle = gTasks[taskId].tBattleStyle;
     gSaveBlock2Ptr->optionsSound = gTasks[taskId].tSound;
     gSaveBlock2Ptr->optionsButtonMode = gTasks[taskId].tButtonMode;
@@ -441,27 +444,74 @@ static void TextSpeed_DrawChoices(u8 selection)
     DrawOptionMenuChoice(gText_TextSpeedSlow, GetStringRightAlignXOffset(FONT_NORMAL, gText_TextSpeedSlow, 198), YPOS_TEXTSPEED, styles[2]);
 }
 
+static u8 GetBattleSceneOption(void)
+{
+    if (gSaveBlock2Ptr->optionsBattleSceneOff)
+        return OPTIONS_BATTLE_SCENE_OFF;
+    if (gSaveBlock2Ptr->optionsBattleSceneFast)
+        return OPTIONS_BATTLE_SCENE_FAST;
+    return OPTIONS_BATTLE_SCENE_ON;
+}
+
+// FAST isn't offered in the Union Room, where entering has already set it back to ON (see RunUnionRoom)
+static bool32 IsBattleSceneChoiceAvailable(u8 selection)
+{
+    return selection != OPTIONS_BATTLE_SCENE_FAST || InUnionRoom() != TRUE;
+}
+
 static u8 BattleScene_ProcessInput(u8 selection)
 {
-    if (JOY_NEW(DPAD_LEFT | DPAD_RIGHT))
+    if (JOY_NEW(DPAD_RIGHT))
     {
-        selection ^= 1;
+        do
+        {
+            if (selection < OPTIONS_BATTLE_SCENE_OFF)
+                selection++;
+            else
+                selection = OPTIONS_BATTLE_SCENE_ON;
+        } while (!IsBattleSceneChoiceAvailable(selection));
+
         sArrowPressed = TRUE;
     }
+    if (JOY_NEW(DPAD_LEFT))
+    {
+        do
+        {
+            if (selection != OPTIONS_BATTLE_SCENE_ON)
+                selection--;
+            else
+                selection = OPTIONS_BATTLE_SCENE_OFF;
+        } while (!IsBattleSceneChoiceAvailable(selection));
 
+        sArrowPressed = TRUE;
+    }
     return selection;
 }
 
 static void BattleScene_DrawChoices(u8 selection)
 {
-    u8 styles[2];
+    u8 styles[3];
+    s32 widthOn, widthFast, widthOff, xFast;
 
-    styles[0] = 0;
-    styles[1] = 0;
+    styles[OPTIONS_BATTLE_SCENE_ON] = 0;
+    styles[OPTIONS_BATTLE_SCENE_FAST] = 0;
+    styles[OPTIONS_BATTLE_SCENE_OFF] = 0;
     styles[selection] = 1;
 
-    DrawOptionMenuChoice(gText_BattleSceneOn, 104, YPOS_BATTLESCENE, styles[0]);
-    DrawOptionMenuChoice(gText_BattleSceneOff, GetStringRightAlignXOffset(FONT_NORMAL, gText_BattleSceneOff, 198), YPOS_BATTLESCENE, styles[1]);
+    DrawOptionMenuChoice(gText_BattleSceneOn, 104, YPOS_BATTLESCENE, styles[OPTIONS_BATTLE_SCENE_ON]);
+
+    if (IsBattleSceneChoiceAvailable(OPTIONS_BATTLE_SCENE_FAST))
+    {
+        widthOn = GetStringWidth(FONT_NORMAL, gText_BattleSceneOn, 0);
+        widthFast = GetStringWidth(FONT_NORMAL, gText_BattleSceneFast, 0);
+        widthOff = GetStringWidth(FONT_NORMAL, gText_BattleSceneOff, 0);
+
+        widthFast -= 94;
+        xFast = (widthOn - widthFast - widthOff) / 2 + 104;
+        DrawOptionMenuChoice(gText_BattleSceneFast, xFast, YPOS_BATTLESCENE, styles[OPTIONS_BATTLE_SCENE_FAST]);
+    }
+
+    DrawOptionMenuChoice(gText_BattleSceneOff, GetStringRightAlignXOffset(FONT_NORMAL, gText_BattleSceneOff, 198), YPOS_BATTLESCENE, styles[OPTIONS_BATTLE_SCENE_OFF]);
 }
 
 static u8 BattleStyle_ProcessInput(u8 selection)

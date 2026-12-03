@@ -3882,6 +3882,36 @@ static void DecryptBoxMon(struct BoxPokemon *boxMon)
     EncryptBoxMon(boxMon);
 }
 
+// The mon that BeginMonDataRead left decrypted
+static EWRAM_DATA struct BoxPokemon *sDecryptedBoxMon = NULL;
+
+// GetMonData decrypts a mon, checks its checksum and encrypts it again for every field it's asked
+// for, which is most of what reading one costs. Between these two the mon is kept decrypted, for
+// reading a number of its fields in a row. Nothing but GetMonData may touch it until
+// EndMonDataRead, and there is only ever one mon being read this way.
+void BeginMonDataRead(struct Pokemon *mon)
+{
+    struct BoxPokemon *boxMon = &mon->box;
+
+    DecryptBoxMon(boxMon);
+    if (CalculateBoxMonChecksum(boxMon) != boxMon->checksum)
+    {
+        // A bad egg: left to GetBoxMonData to deal with, one field at a time
+        EncryptBoxMon(boxMon);
+        return;
+    }
+    sDecryptedBoxMon = boxMon;
+}
+
+void EndMonDataRead(void)
+{
+    if (sDecryptedBoxMon != NULL)
+    {
+        EncryptBoxMon(sDecryptedBoxMon);
+        sDecryptedBoxMon = NULL;
+    }
+}
+
 // Where each type of substruct is in a mon's secure data, for each of the 24 orders its
 // personality can put them in: sSubstructPositions[order][substructType]
 static const u8 sSubstructPositions[24][4] =
@@ -4036,13 +4066,17 @@ u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
         substruct2 = &boxMon->secure.substructs[positions[2]].type2;
         substruct3 = &boxMon->secure.substructs[positions[3]].type3;
 
-        DecryptBoxMon(boxMon);
-
-        if (CalculateBoxMonChecksum(boxMon) != boxMon->checksum)
+        // (see BeginMonDataRead)
+        if (boxMon != sDecryptedBoxMon)
         {
-            boxMon->isBadEgg = TRUE;
-            boxMon->isEgg = TRUE;
-            substruct3->isEgg = TRUE;
+            DecryptBoxMon(boxMon);
+
+            if (CalculateBoxMonChecksum(boxMon) != boxMon->checksum)
+            {
+                boxMon->isBadEgg = TRUE;
+                boxMon->isEgg = TRUE;
+                substruct3->isEgg = TRUE;
+            }
         }
     }
 
@@ -4380,7 +4414,7 @@ u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
         break;
     }
 
-    if (field > MON_DATA_ENCRYPT_SEPARATOR)
+    if (field > MON_DATA_ENCRYPT_SEPARATOR && boxMon != sDecryptedBoxMon)
         EncryptBoxMon(boxMon);
 
     return retVal;

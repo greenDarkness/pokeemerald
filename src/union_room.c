@@ -2410,6 +2410,10 @@ void RunUnionRoom(void)
 {
     struct WirelessLink_URoom *uroom;
 
+    // Battle Scene: FAST goes back to ON for as long as the player is in here (the option menu
+    // doesn't offer it either): what it changes isn't meant for a battle between two games.
+    gSaveBlock2Ptr->optionsBattleSceneFast = FALSE;
+
     ResetHostRfuGameData();
     CreateTask(Task_RunUnionRoom, 10);
 

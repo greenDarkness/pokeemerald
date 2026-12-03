@@ -3,6 +3,7 @@
 #include "pokemon.h"
 #include "battle_controllers.h"
 #include "battle_interface.h"
+#include "battle_main.h"
 #include "graphics.h"
 #include "sprite.h"
 #include "window.h"
@@ -191,7 +192,7 @@ static void SpriteCB_StatusSummaryBalls_Exit(struct Sprite *);
 static void SpriteCB_StatusSummaryBalls_OnSwitchout(struct Sprite *);
 
 static u8 GetStatusIconForBattlerId(u8, u8);
-static s32 CalcNewBarValue(s32, s32, s32, s32 *, u8, u16);
+static s32 CalcNewBarValue(s32, s32, s32, s32 *, u8, u16, u8);
 static u8 GetScaledExpFraction(s32, s32, s32, u8);
 static void MoveBattleBarGraphically(u8, u8);
 static u8 CalcBarFilledPixels(s32, s32, s32, s32 *, u8 *, u8);
@@ -2260,6 +2261,8 @@ void UpdateHealthboxAttribute(u8 healthboxSpriteId, struct Pokemon *mon, u8 elem
 
 #define B_EXPBAR_PIXELS 64
 #define B_HEALTHBAR_PIXELS 48
+// With Battle Scene: FAST a full health bar goes in this many frames at most, however much HP it stands for
+#define B_FAST_HEALTHBAR_FRAMES (B_HEALTHBAR_PIXELS / 2)
 
 s32 MoveBattleBar(u8 battler, u8 healthboxSpriteId, u8 whichBar, u8 unused)
 {
@@ -2267,11 +2270,20 @@ s32 MoveBattleBar(u8 battler, u8 healthboxSpriteId, u8 whichBar, u8 unused)
 
     if (whichBar == HEALTH_BAR) // health bar
     {
+        u16 hpPerFrame = 1;
+        u8 pixelsPerFrame = 1; // for a bar with fewer HP than pixels, which is moved by the pixel
+
+        if (IsBattleSceneFast())
+        {
+            hpPerFrame = max(1, gBattleSpritesDataPtr->battleBars[battler].maxValue / B_FAST_HEALTHBAR_FRAMES);
+            pixelsPerFrame = B_HEALTHBAR_PIXELS / B_FAST_HEALTHBAR_FRAMES;
+        }
+
         currentBarValue = CalcNewBarValue(gBattleSpritesDataPtr->battleBars[battler].maxValue,
                     gBattleSpritesDataPtr->battleBars[battler].oldValue,
                     gBattleSpritesDataPtr->battleBars[battler].receivedValue,
                     &gBattleSpritesDataPtr->battleBars[battler].currValue,
-                    B_HEALTHBAR_PIXELS / 8, 1);
+                    B_HEALTHBAR_PIXELS / 8, hpPerFrame, pixelsPerFrame);
     }
     else // exp bar
     {
@@ -2286,7 +2298,7 @@ s32 MoveBattleBar(u8 battler, u8 healthboxSpriteId, u8 whichBar, u8 unused)
                     gBattleSpritesDataPtr->battleBars[battler].oldValue,
                     gBattleSpritesDataPtr->battleBars[battler].receivedValue,
                     &gBattleSpritesDataPtr->battleBars[battler].currValue,
-                    B_EXPBAR_PIXELS / 8, expFraction);
+                    B_EXPBAR_PIXELS / 8, expFraction, 1);
     }
 
     if (whichBar == EXP_BAR || (whichBar == HEALTH_BAR && !gBattleSpritesDataPtr->battlerData[battler].hpNumbersNoBars))
@@ -2357,7 +2369,7 @@ static void MoveBattleBarGraphically(u8 battler, u8 whichBar)
     }
 }
 
-static s32 CalcNewBarValue(s32 maxValue, s32 oldValue, s32 receivedValue, s32 *currValue, u8 scale, u16 toAdd)
+static s32 CalcNewBarValue(s32 maxValue, s32 oldValue, s32 receivedValue, s32 *currValue, u8 scale, u16 toAdd, u8 pixelsPerFrame)
 {
     s32 ret, newValue;
     scale *= 8;
@@ -2389,7 +2401,7 @@ static s32 CalcNewBarValue(s32 maxValue, s32 oldValue, s32 receivedValue, s32 *c
 
     if (maxValue < scale) // handle cases of max var having less pixels than the whole bar
     {
-        s32 toAdd = Q_24_8(maxValue) / scale;
+        s32 toAdd = Q_24_8(maxValue) / scale * pixelsPerFrame;
 
         if (receivedValue < 0) // fill bar right
         {
@@ -2492,7 +2504,7 @@ static s16 UNUSED Debug_TestHealthBar(struct TestingBar *barInfo, s32 *currValue
     ret = CalcNewBarValue(barInfo->maxValue,
                     barInfo->oldValue,
                     barInfo->receivedValue,
-                    currValue, B_HEALTHBAR_PIXELS / 8, 1);
+                    currValue, B_HEALTHBAR_PIXELS / 8, 1, 1);
     Debug_TestHealthBar_Helper(barInfo, currValue, dest);
 
     if (barInfo->maxValue < B_HEALTHBAR_PIXELS)

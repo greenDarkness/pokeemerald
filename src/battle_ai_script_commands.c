@@ -1861,12 +1861,22 @@ static void Cmd_get_weather(void)
     gAIScriptPtr += 1;
 }
 
+// The scripts tell a move's effect apart with runs of a hundred of these and more, for every
+// move and every script: a run is gone through here, without going back to
+// BattleAI_DoAIProcessing for each one.
 static void Cmd_if_effect(void)
 {
-    if (gBattleMoves[AI_THINKING_STRUCT->moveConsidered].effect == gAIScriptPtr[1])
-        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
-    else
+    u8 effect = gBattleMoves[AI_THINKING_STRUCT->moveConsidered].effect;
+
+    do
+    {
+        if (effect == gAIScriptPtr[1])
+        {
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+            return;
+        }
         gAIScriptPtr += 6;
+    } while (sBattleAICmdTable[*gAIScriptPtr] == Cmd_if_effect);
 }
 
 static void Cmd_if_not_effect(void)

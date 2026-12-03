@@ -82,6 +82,8 @@ void AI_GetPartyMonAsSwitchin(struct Pokemon *mon, struct BattlePokemon *dst)
     bool32 needsIVs = FALSE, needsFriendship = FALSE;
 
     memset(dst, 0, sizeof(*dst));
+    // (nearly all of this is in the mon's encrypted data: it's decrypted once for the lot)
+    BeginMonDataRead(mon);
     dst->species = GetMonData(mon, MON_DATA_SPECIES);
     dst->item = GetMonData(mon, MON_DATA_HELD_ITEM);
     dst->level = GetMonData(mon, MON_DATA_LEVEL);
@@ -116,7 +118,6 @@ void AI_GetPartyMonAsSwitchin(struct Pokemon *mon, struct BattlePokemon *dst)
     for (i = 0; i < NUM_BATTLE_STATS; i++)
         dst->statStages[i] = DEFAULT_STAT_STAGE;
 
-    // (each of these has to decrypt the mon, so they're only read for the moves that use them)
     if (needsIVs)
     {
         dst->hpIV = GetMonData(mon, MON_DATA_HP_IV);
@@ -128,6 +129,7 @@ void AI_GetPartyMonAsSwitchin(struct Pokemon *mon, struct BattlePokemon *dst)
     }
     if (needsFriendship)
         dst->friendship = GetMonData(mon, MON_DATA_FRIENDSHIP);
+    EndMonDataRead();
 }
 
 u8 AI_GetMoveType(const struct BattlePokemon *atk, u16 move)
@@ -164,62 +166,52 @@ u8 AI_GetMoveType(const struct BattlePokemon *atk, u16 move)
     return gBattleMoves[move].type;
 }
 
-// How every type does against a mon of two given types, as AI_EFFECTIVENESS_*. Going through
-// gTypeEffectiveness for each move the AI looks at adds up, so it's done once for a pair of
-// types and kept for the pairs asked about last (the mons in a matchup, mostly).
-struct TypeChart
+// How each type does against each other one, as AI_EFFECTIVENESS_*:
+// sTypeTable[target identified by Foresight][attacking type][defending type]. Going through
+// gTypeEffectiveness for every move the AI looks at adds up, so it's done once, here.
+static EWRAM_DATA u8 sTypeTable[2][NUMBER_OF_MON_TYPES][NUMBER_OF_MON_TYPES] = {0};
+static EWRAM_DATA bool8 sIsTypeTableSet = FALSE;
+
+static void SetTypeTable(void)
 {
-    u8 types[2];
-    bool8 foresight;
-    bool8 isSet;
-    u8 effectiveness[NUMBER_OF_MON_TYPES];
-};
-
-#define NUM_TYPE_CHARTS 8
-
-static EWRAM_DATA struct TypeChart sTypeCharts[NUM_TYPE_CHARTS] = {0};
-static EWRAM_DATA u8 sNextTypeChart = 0;
-
-static const u8 *GetTypeChart(u8 type1, u8 type2, bool32 foresight)
-{
-    struct TypeChart *chart;
+    bool32 holdsWithForesight = TRUE;
     s32 i;
 
-    for (i = 0; i < NUM_TYPE_CHARTS; i++)
-    {
-        chart = &sTypeCharts[i];
-        if (chart->isSet && chart->types[0] == type1 && chart->types[1] == type2 && chart->foresight == foresight)
-            return chart->effectiveness;
-    }
-
-    chart = &sTypeCharts[sNextTypeChart];
-    sNextTypeChart = (sNextTypeChart + 1) % NUM_TYPE_CHARTS;
-    chart->types[0] = type1;
-    chart->types[1] = type2;
-    chart->foresight = foresight;
-    chart->isSet = TRUE;
-    for (i = 0; i < NUMBER_OF_MON_TYPES; i++)
-        chart->effectiveness[i] = AI_EFFECTIVENESS_x1;
-
+    memset(sTypeTable, AI_EFFECTIVENESS_x1, sizeof(sTypeTable));
     for (i = 0; TYPE_EFFECT_ATK_TYPE(i) != TYPE_ENDTABLE; i += 3)
     {
         u8 atkType = TYPE_EFFECT_ATK_TYPE(i);
+        u8 defType = TYPE_EFFECT_DEF_TYPE(i);
 
         if (atkType == TYPE_FORESIGHT)
         {
             // (the entries after this are the immunities Foresight does away with)
-            if (foresight)
-                break;
+            holdsWithForesight = FALSE;
         }
-        else if (atkType < NUMBER_OF_MON_TYPES)
+        else if (atkType < NUMBER_OF_MON_TYPES && defType < NUMBER_OF_MON_TYPES)
         {
-            if (TYPE_EFFECT_DEF_TYPE(i) == type1)
-                chart->effectiveness[atkType] = chart->effectiveness[atkType] * TYPE_EFFECT_MULTIPLIER(i) / TYPE_MUL_NORMAL;
-            if (TYPE_EFFECT_DEF_TYPE(i) == type2 && type1 != type2)
-                chart->effectiveness[atkType] = chart->effectiveness[atkType] * TYPE_EFFECT_MULTIPLIER(i) / TYPE_MUL_NORMAL;
+            sTypeTable[FALSE][atkType][defType] = sTypeTable[FALSE][atkType][defType] * TYPE_EFFECT_MULTIPLIER(i) / TYPE_MUL_NORMAL;
+            if (holdsWithForesight)
+                sTypeTable[TRUE][atkType][defType] = sTypeTable[TRUE][atkType][defType] * TYPE_EFFECT_MULTIPLIER(i) / TYPE_MUL_NORMAL;
         }
     }
-    return chart->effectiveness;
+    sIsTypeTableSet = TRUE;
+}
+
+// How a type does against a mon of these two types, as one of AI_EFFECTIVENESS_*
+static u32 GetEffectivenessOnTypes(u8 moveType, u8 type1, u8 type2, bool32 foresight)
+{
+    const u8 *effectiveness;
+    u32 result;
+
+    if (!sIsTypeTableSet)
+        SetTypeTable();
+
+    effectiveness = sTypeTable[foresight][moveType];
+    result = effectiveness[type1];
+    if (type2 != type1)
+        result = result * effectiveness[type2] / AI_EFFECTIVENESS_x1;
+    return result;
 }
 
 // How well a type does against a mon, as one of AI_EFFECTIVENESS_*. An ability the defender is
@@ -229,7 +221,7 @@ static u8 GetEffectivenessOnMon(u8 moveType, u16 move, const struct BattlePokemo
     u32 effectiveness = AI_EFFECTIVENESS_x1;
 
     if (moveType < NUMBER_OF_MON_TYPES)
-        effectiveness = GetTypeChart(def->types[0], def->types[1], (def->status2 & STATUS2_FORESIGHT) != 0)[moveType];
+        effectiveness = GetEffectivenessOnTypes(moveType, def->types[0], def->types[1], (def->status2 & STATUS2_FORESIGHT) != 0);
 
     switch (def->ability)
     {

@@ -919,6 +919,12 @@ static u8 UpdateHardwarePaletteFade(void)
     if (!gPaletteFade.active)
         return PALETTE_FADE_STATUS_DONE;
 
+    // The fade got to its end and is waiting for VBlank to finish it (see UpdateBlendRegisters).
+    // The battle scene can be updated more than once a frame (Battle Scene: FAST): going on
+    // would turn the one bit of hardwareFadeFinishing back off, and the fade would never end.
+    if (gPaletteFade.hardwareFadeFinishing)
+        return PALETTE_FADE_STATUS_ACTIVE;
+
     if (gPaletteFade.delayCounter < gPaletteFade_delay)
     {
         gPaletteFade.delayCounter++;

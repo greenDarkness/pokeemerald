@@ -728,6 +728,7 @@ void HandleAction_ActionFinished(void)
     gBattleCommunication[4] = 0;
     gBattleScripting.multihitMoveEffect = 0;
     gBattleResources->battleScriptsStack->size = 0;
+    ResetSpreadHits();
 }
 
 #define SOUND_MOVES_END 0xFFFF
@@ -2461,15 +2462,22 @@ u8 CastformDataTypeChange(u8 battler)
     return formChange;
 }
 
+// For Cute Charm. The genders are worked out here, the one time they matter, and not on every
+// call of AbilityBattleEffects: a species has to be decrypted out of its party mon, and the
+// damage calculation alone asks about abilities several times for every move the AI looks at.
+static bool32 AreMonsOfOppositeGenders(struct Pokemon *mon1, struct Pokemon *mon2)
+{
+    u8 gender1 = GetMonGender(mon1);
+    u8 gender2 = GetMonGender(mon2);
+
+    return gender1 != gender2 && gender1 != MON_GENDERLESS && gender2 != MON_GENDERLESS;
+}
+
 u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveArg)
 {
     u8 effect = 0;
     struct Pokemon *pokeAtk;
     struct Pokemon *pokeDef;
-    u16 speciesAtk;
-    u16 speciesDef;
-    u32 pidAtk;
-    u32 pidDef;
 
     if (gBattlerAttacker >= gBattlersCount)
         gBattlerAttacker = battler;
@@ -2486,12 +2494,6 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
         pokeDef = &gPlayerParty[gBattlerPartyIndexes[gBattlerTarget]];
     else
         pokeDef = &gEnemyParty[gBattlerPartyIndexes[gBattlerTarget]];
-
-    speciesAtk = GetMonData(pokeAtk, MON_DATA_SPECIES);
-    pidAtk = GetMonData(pokeAtk, MON_DATA_PERSONALITY);
-
-    speciesDef = GetMonData(pokeDef, MON_DATA_SPECIES);
-    pidDef = GetMonData(pokeDef, MON_DATA_PERSONALITY);
 
     if (!(gBattleTypeFlags & BATTLE_TYPE_SAFARI)) // Why isn't that check done at the beginning?
     {
@@ -2901,10 +2903,8 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
                  && gBattleMons[gBattlerTarget].hp != 0
                  && (Random() % 3) == 0
                  && gBattleMons[gBattlerAttacker].ability != ABILITY_OBLIVIOUS
-                 && GetGenderFromSpeciesAndPersonality(speciesAtk, pidAtk) != GetGenderFromSpeciesAndPersonality(speciesDef, pidDef)
                  && !(gBattleMons[gBattlerAttacker].status2 & STATUS2_INFATUATION)
-                 && GetGenderFromSpeciesAndPersonality(speciesAtk, pidAtk) != MON_GENDERLESS
-                 && GetGenderFromSpeciesAndPersonality(speciesDef, pidDef) != MON_GENDERLESS)
+                 && AreMonsOfOppositeGenders(pokeAtk, pokeDef))
                 {
                     gBattleMons[gBattlerAttacker].status2 |= STATUS2_INFATUATED_WITH(gBattlerTarget);
                     BattleScriptPushCursor();

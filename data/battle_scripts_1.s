@@ -385,7 +385,7 @@ BattleScript_EffectExplosion::
 BattleScript_ExplosionDoAnimStartLoop:
 	attackanimation
 	waitanimation
-BattleScript_ExplosionLoop:
+BattleScript_ExplosionLoop::
 	movevaluescleanup
 	critcalc
 	damagecalc
@@ -4505,6 +4505,14 @@ BattleScript_ActionSelectionItemsCantBeUsed::
 BattleScript_FlushMessageBox::
 	printstring STRINGID_EMPTYSTRING3
 	return
+
+@ Battle Scene: FAST: the hits of a move on all its targets at once, see TryPutAsideSpreadHit
+BattleScript_ShowSpreadHits::
+	showspreadhitanimations
+	waitstate
+	showspreadhealthbars
+	waitstate
+	resumespreadhit
 
 BattleScript_PalacePrintFlavorText::
 	setbyte gBattleCommunication + 1, 0
