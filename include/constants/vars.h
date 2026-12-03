@@ -245,7 +245,7 @@
 #define VAR_GIFT_UNUSED_4                                0x40E1 // Var is written to, but never read
 #define VAR_GIFT_UNUSED_5                                0x40E2 // Var is written to, but never read
 #define VAR_GIFT_UNUSED_6                                0x40E3 // Var is written to, but never read
-#define VAR_GIFT_UNUSED_7                                0x40E4 // var is written to, but never read
+#define VAR_CATCHER_BOY_ROUTE                            0x40E4 // The route the Catcher Boy is on this week (a MAP_ constant, see src/catcher_boy.c); 0 is his first one. Was VAR_GIFT_UNUSED_7
 #define VAR_SSAQUA_STATE                                 0x40E5
 #define VAR_DAILY_SLOTS                                  0x40E6
 #define VAR_DAILY_WILDS                                  0x40E7

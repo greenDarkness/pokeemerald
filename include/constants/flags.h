@@ -16,7 +16,7 @@
 #define FLAG_TEMP_5      (TEMP_FLAGS_START + 0x5)  // Unused Flag
 #define FLAG_TEMP_6      (TEMP_FLAGS_START + 0x6)  // Unused Flag
 #define FLAG_TEMP_7      (TEMP_FLAGS_START + 0x7)  // Unused Flag
-#define FLAG_TEMP_8      (TEMP_FLAGS_START + 0x8)  // Unused Flag
+#define FLAG_TEMP_8      (TEMP_FLAGS_START + 0x8)  // FLAG_HIDE_CATCHER_BOY on the Catcher Boy's routes
 #define FLAG_TEMP_9      (TEMP_FLAGS_START + 0x9)  // FLAG_HIDE_HERB_SHOP_ESCORT on the routes with a Hidden Grotto
 #define FLAG_TEMP_A      (TEMP_FLAGS_START + 0xA)  // TIMED NPC FLAG
 #define FLAG_TEMP_B      (TEMP_FLAGS_START + 0xB)  // TIMED NPC FLAG
@@ -46,6 +46,10 @@
 // Hides the Petalburg Herb Shop owner on a route unless she is waiting there for an escort
 // mission. Set by special HerbShop_UpdateEscortNpc in the route's on-transition script.
 #define FLAG_HIDE_HERB_SHOP_ESCORT  FLAG_TEMP_9
+
+// Hides the Catcher Boy on his routes (src/data/catcher_boy.h) but the one he is on this week.
+// Set by CatcherBoy_OnMapTransition as the route is entered.
+#define FLAG_HIDE_CATCHER_BOY       FLAG_TEMP_8
 
 #define FLAG_SYS_EXP_ALL_ENABLED                    0x20 // EXP All is enabled (party-wide exp sharing)
 #define FLAG_DAYCARE_GIRL_HAS_EGG                   0x21 // Daycare granddaughter has an egg available

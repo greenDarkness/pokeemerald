@@ -6,6 +6,7 @@
 #include "berry.h"
 #include "bg.h"
 #include "cable_club.h"
+#include "catcher_boy.h"
 #include "clock.h"
 #include "event_data.h"
 #include "event_object_movement.h"
@@ -951,6 +952,7 @@ void LoadMapFromCameraTransition(u8 mapGroup, u8 mapNum)
     ChooseAmbientCrySpecies();
     SetDefaultFlashLevel();
     Overworld_ClearSavedMusic();
+    CatcherBoy_OnMapTransition();
     RunOnTransitionMapScript();
 
     // Transition map music after loading map data and running scripts.
@@ -1007,6 +1009,7 @@ static void LoadMapFromWarp(bool32 a1)
         FlagClear(FLAG_SYS_USE_FLASH);
     SetDefaultFlashLevel();
     Overworld_ClearSavedMusic();
+    CatcherBoy_OnMapTransition();
     RunOnTransitionMapScript();
     UpdateLocationHistoryForRoamer();
     RoamerMoveToOtherLocationSet();

@@ -1,6 +1,7 @@
 #include "global.h"
 #include "battle_setup.h"
 #include "bike.h"
+#include "catcher_boy.h"
 #include "coord_event_weather.h"
 #include "daily_hidden_items.h"
 #include "data.h"
@@ -632,6 +633,8 @@ static bool32 TrySetupDiveEmergeScript(void)
 static bool8 TryStartStepBasedScript(struct MapPosition *position, u16 metatileBehavior, u16 direction)
 {
     if (TryStartCoordEventScript(position) == TRUE)
+        return TRUE;
+    if (CatcherBoy_TryNoticePlayer(position))
         return TRUE;
     if (TryStartWarpEventScript(position, metatileBehavior) == TRUE)
         return TRUE;

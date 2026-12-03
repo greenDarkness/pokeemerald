@@ -1018,6 +1018,7 @@ Common_EventScript_LegendaryFlewAway::
 	.include "data/scripts/secret_base.inc"
 	.include "data/scripts/hidden_grotto.inc"
 	.include "data/scripts/herb_shop.inc"
+	.include "data/scripts/catcher_boy.inc"
 	.include "data/scripts/cable_club.inc"
 	.include "data/text/cable_club.inc"
 	.include "data/scripts/contest_hall.inc"

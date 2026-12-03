@@ -1,5 +1,6 @@
 #include "global.h"
 #include "time_events.h"
+#include "catcher_boy.h"
 #include "event_data.h"
 #include "field_weather.h"
 #include "pokemon.h"
@@ -211,6 +212,7 @@ void UpdateCalendar(u16 days)
         AdvanceCalendarSeason(&date);
         VarSet(VAR_SEASON, date.season);
         VarSet(VAR_YEAR, date.year);
+        CatcherBoy_ChangeRoute();
     }
     VarSet(VAR_SEASON_PREV_DAY, date.dayOfWeek);
 }
