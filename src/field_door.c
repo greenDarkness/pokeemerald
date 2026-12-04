@@ -779,8 +779,12 @@ static void DrawDoorNightOverlay(const struct DoorGraphics *gfx, const struct Do
     sprite->invisible = FALSE;
 }
 
-static void DrawDoor(const struct DoorGraphics *gfx, const struct DoorAnimFrame *frame, u32 x, u32 y)
+// Returns TRUE if the frame's tiles still have to be copied, on the next frame (CopyDoorTilesToVram).
+// tilesShown: the tilemap already has the door's tiles up, from the frame of the animation before this one.
+static bool32 DrawDoor(const struct DoorGraphics *gfx, const struct DoorAnimFrame *frame, u32 x, u32 y, bool32 tilesShown)
 {
+    bool32 delayTiles = FALSE;
+
     DrawDoorNightOverlay(gfx, frame, x, y);
     if (frame->offset == 0xFFFF)
     {
@@ -790,11 +794,17 @@ static void DrawDoor(const struct DoorGraphics *gfx, const struct DoorAnimFrame 
     }
     else
     {
-        CopyDoorTilesToVram(gfx, frame);
+        // The overlay is a sprite: it reaches the screen at the next VBlank, like a change of the tilemap.
+        // Tiles copied now are on screen a frame sooner wherever the tilemap already shows them, and for that
+        // frame the overlay's lit pixels wouldn't match the door under them.
+        delayTiles = tilesShown && GetDoorNightOverlaySprite() != NULL;
+        if (!delayTiles)
+            CopyDoorTilesToVram(gfx, frame);
         DrawCurrentDoorAnimFrame(gfx, x, y, gfx->palettes);
         if (ShouldUseMultiCorridorDoor())
             DrawCurrentDoorAnimFrame(gfx, gSpecialVar_0x8004 + MAP_OFFSET, gSpecialVar_0x8005 + MAP_OFFSET, gfx->palettes);
     }
+    return delayTiles;
 }
 
 #define tFramesHi data[0]
@@ -805,13 +815,21 @@ static void DrawDoor(const struct DoorGraphics *gfx, const struct DoorAnimFrame 
 #define tCounter data[5]
 #define tX data[6]
 #define tY data[7]
+#define tTilesPending data[8]
 
 // Draws a single frame of the door animation, or skips drawing to wait between frames.
 // Returns FALSE when the final frame has been reached
 static bool32 AnimateDoorFrame(struct DoorGraphics *gfx, struct DoorAnimFrame *frames, s16 *data)
 {
     if (tCounter == 0)
-        DrawDoor(gfx, &frames[tFrameId], tX, tY);
+    {
+        tTilesPending = DrawDoor(gfx, &frames[tFrameId], tX, tY, tFrameId != 0 && frames[tFrameId - 1].offset != 0xFFFF);
+    }
+    else if (tTilesPending)
+    {
+        CopyDoorTilesToVram(gfx, &frames[tFrameId]);
+        tTilesPending = FALSE;
+    }
 
     if (tCounter == frames[tFrameId].time)
     {
@@ -920,7 +938,7 @@ static void DrawOpenedDoor(const struct DoorGraphics *gfx, u32 x, u32 y)
             frames = sKantoSmallDoorOpenAnimFrames;
         else
             frames = sDoorOpenAnimFrames;
-        DrawDoor(gfx, GetLastDoorFrame(frames, frames), x, y);
+        DrawDoor(gfx, GetLastDoorFrame(frames, frames), x, y, FALSE);
     }
 }
 

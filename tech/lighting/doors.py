@@ -32,11 +32,11 @@ from doorglass import EXCLUDE as OPEN_ONLY  # noqa: E402
 
 
 def parse_doors():
-    """[{name, metatile, size, h, table, png, palettes}] for both door tables (sDoorAnimGraphicsTable for Hoenn
-    and Johto maps, sKantoDoorAnimGraphicsTable for maps on a Kanto primary). Only door sizes with night
+    """[{name, metatile, size, h, table, png, palettes, sliding}] for both door tables (sDoorAnimGraphicsTable
+    for Hoenn and Johto maps, sKantoDoorAnimGraphicsTable for maps on a Kanto primary). Only door sizes with night
     overlay support: 1 (16x32 frames) and DOOR_SIZE_KANTO_SMALL (16x16 frames)."""
     src = open(FIELD_DOOR, encoding='utf-8').read()
-    pngs = dict(re.findall(r'static const u8 (sDoorAnimTiles_\w+)\[\] = INCBIN_U8\("([^"]+)\.4bpp"\);', src))
+    pngs = dict(re.findall(r'static const u8 (sDoorAnimTiles_\w+)\[\] = INC(?:BIN|GFX)_U8\("([^"]+)\.(?:4bpp|png)"', src))
     pals = {k: [int(x) for x in v.split(',')]
             for k, v in re.findall(r'static const u8 (sDoorAnimPalettes_\w+)\[\] = \{([^}]*)\};', src)}
     labels = {k: int(v, 16) for k, v in re.findall(r'#define (METATILE_\w+)\s+(0x[0-9A-Fa-f]+)', open(LABELS).read())}
@@ -44,7 +44,7 @@ def parse_doors():
     for table_name, table in (('hoenn', 'sDoorAnimGraphicsTable'), ('kanto', 'sKantoDoorAnimGraphicsTable')):
         body = src[src.index(table + '[] ='):]
         body = body[:body.index('};')]
-        for name, size, tiles, palettes in re.findall(r'\{\s*(\w+),\s*\w+,\s*(\w+),\s*(\w+),\s*(\w+)\}', body):
+        for name, sound, size, tiles, palettes in re.findall(r'\{\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+)\}', body):
             size = {'DOOR_SIZE_KANTO_SMALL': 3, 'DOOR_SIZE_KANTO_LARGE': 4}.get(size, size)
             size = int(size)
             if size not in (1, 3):
@@ -56,7 +56,8 @@ def parse_doors():
                 except ValueError:
                     continue
             out.append({'name': name, 'metatile': mt, 'size': size, 'h': 16 if size == 3 else 32, 'table': table_name,
-                        'tiles': tiles, 'png': pngs[tiles] + '.png', 'palettes': pals[palettes]})
+                        'tiles': tiles, 'png': pngs[tiles] + '.png', 'palettes': pals[palettes],
+                        'sliding': sound == 'DOOR_SOUND_SLIDING'})
     return out
 
 
@@ -160,8 +161,11 @@ def overlay_for(r, door, mapname, x, y):
     """Lit pixels per frame: [{(px, py): (day rgb, night rgb)}]: the day color the animation frame shows there and
     the final night color the overlay shows. Pixels showing the interior revealed by the open door
     get the warm doorway glow (default_night, so shading survives); pixels matching the closed door keep its
-    night glow; sliding glass keeps the glow its color has on that row of the closed door."""
-    from lighter import default_night
+    night glow; sliding glass keeps the glow its color has on that row of the closed door.
+    A sliding door's panes are drawn over the room with a 1 px frame in one of the room's own colors, so by day
+    that frame only shows against the wall. At night it stays dark, a full line around each pane, and the room is
+    lit wherever it shows (not just where the open door shows that same color)."""
+    from lighter import default_night, lum
     H = door['h']
     day, night, lit = r.closed(mapname, x, y, H)
     glow_by_row = {}  # (row, day color) -> night glow color, from the closed door's lit pixels
@@ -172,6 +176,7 @@ def overlay_for(r, door, mapname, x, y):
     frames = frames_of(door)
     opened = frame_rgb(r, door, frames[-1])
     revealed = {(px, py) for py in range(H) for px in range(16) if opened.getpixel((px, py)) != day.getpixel((px, py))}
+    cols = set()  # colors of the room behind the door
     if revealed:
         # interior pixels whose color happens to match the closed door at that spot
         cols = {opened.getpixel(p) for p in revealed}
@@ -179,14 +184,29 @@ def overlay_for(r, door, mapname, x, y):
         y0, y1 = min(p[1] for p in revealed), max(p[1] for p in revealed)
         revealed |= {(px, py) for py in range(y0, y1 + 1) for px in range(x0, x1 + 1)
                      if opened.getpixel((px, py)) in cols and not lit.getpixel((px, py))}
+    sliding = door['sliding'] and bool(cols)
+    # The room's colors: the dark ones the open door shows (default_night warms those), without the glass of the
+    # slivers of pane a sliding door's last frame can still show
+    glow_cols = {c for _, c in glow_by_row}
+    room_cols = {c for c in cols if lum(c) < 20} - glow_cols
     out = []
     for fr in frames:
         rgb = frame_rgb(r, door, fr)
+        edges = set()
+        if sliding:
+            # the door's moving parts (its panes: what the open door doesn't show there), and the 1 px frame around
+            # them, which the art draws in a room color
+            panes = {(px, py) for py in range(H) for px in range(16)
+                     if rgb.getpixel((px, py)) not in room_cols and rgb.getpixel((px, py)) != opened.getpixel((px, py))}
+            edges = {(px + dx, py + dy) for px, py in panes for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - panes
         o = {}
         for py in range(H):
             for px in range(16):
                 c = rgb.getpixel((px, py))
-                if (px, py) in revealed and c == opened.getpixel((px, py)):
+                room = c == opened.getpixel((px, py))
+                if sliding:
+                    room = (c in room_cols or (room and c not in glow_cols)) and (px, py) not in edges
+                if (px, py) in revealed and room:
                     o[(px, py)] = (c, default_night(c))
                 elif c == day.getpixel((px, py)):
                     if lit.getpixel((px, py)):
@@ -336,7 +356,7 @@ def build():
         img.save(os.path.join(NIGHT_DIR, stem + '.png'))
         ident = ''.join(w.capitalize() for w in stem.split('_'))
         names[key] = (ident, len(frames))
-        lines.append(f'static const u32 sDoorNightTiles_{ident}[] = INCBIN_U32("graphics/door_anims/night/{stem}.4bpp");')
+        lines.append(f'static const u32 sDoorNightTiles_{ident}[] = INCGFX_U32("graphics/door_anims/night/{stem}.png", ".4bpp");')
         # day colors flagged as lights (bit 15), like the lit tileset colors they cover
         lines.append(f'static const u16 sDoorNightPalDay_{ident}[] = {{RGB(31, 0, 31), ' +
                      ', '.join('RGB(%d, %d, %d) | RGB_ALPHA' % c for c in pal_day[1:len(cols) + 1]) +

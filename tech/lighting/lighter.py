@@ -179,7 +179,7 @@ class Lighter:
     def _door_anim_indices(self):
         """{palette: color indices} drawn by door animations of door metatiles on this secondary's layouts."""
         src = open(N.rpath('src/field_door.c'), encoding='utf-8').read()
-        pngs = dict(re.findall(r'static const u8 (sDoorAnimTiles_\w+)\[\] = INCBIN_U8\("([^"]+)\.4bpp"\);', src))
+        pngs = dict(re.findall(r'static const u8 (sDoorAnimTiles_\w+)\[\] = INC(?:BIN|GFX)_U8\("([^"]+)\.(?:4bpp|png)"', src))
         pals = {k: [int(x) for x in v.split(',')]
                 for k, v in re.findall(r'static const u8 (sDoorAnimPalettes_\w+)\[\] = \{([^}]*)\};', src)}
         labels = {k: int(v, 16) for k, v in re.findall(r'#define (METATILE_\w+)\s+(0x[0-9A-Fa-f]+)',

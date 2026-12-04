@@ -42,7 +42,10 @@ To preview a whole region at night, use `python tech/night_map.py hoenn` (or `Ni
   day (`altWeight`) and then time/weather blended, so it glows at night, dusk and morning and matches the door at
   full day (where it's skipped). `python doors.py --build` rewrites `graphics/door_anims/night/` and
   `src/data/door_night_overlays.h`; `doors.preview()` renders the frames to `out/`. Rerun it after changing the
-  lighting of any building.
+  lighting of any building. A sliding door's panes have a 1 px frame drawn in one of the room's dark colors: the
+  overlay lights the room wherever it shows but never the ring around a pane (`overlay_for`). Door tiles go to VRAM at
+  once while a sprite shows from the next VBlank, so `DrawDoor` copies a lit door's tiles a frame late to change both
+  together. Test: `tech/emu/venv/Scripts/python tech/door_night_rom_test.py`.
 
 ## kit.py: inspect and render
 
