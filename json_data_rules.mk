@@ -48,3 +48,12 @@ $(C_BUILDDIR)/wild_encounter.o: c_dep += $(DATA_SRC_SUBDIR)/shoreline_spots.h $(
 AUTO_GEN_TARGETS += include/constants/save_free_bytes.h
 include/constants/save_free_bytes.h: tech/gen_save_free_bytes.py include/global.h include/pokemon_storage_system.h
 	python3 $< $@
+
+# Palette colors each Pokémon's front and back pics draw with, for the shiny icons (see tech/gen_mon_pic_colors.py)
+MON_PIC_COLORS_PICS := $(foreach pic,front anim_front back,$(wildcard graphics/pokemon/*/$(pic).png graphics/pokemon/*/*/$(pic).png))
+
+AUTO_GEN_TARGETS += $(DATA_SRC_SUBDIR)/mon_pic_colors.h
+$(DATA_SRC_SUBDIR)/mon_pic_colors.h: tech/gen_mon_pic_colors.py $(DATA_SRC_SUBDIR)/graphics/pokemon.h $(C_SUBDIR)/anim_mon_front_pics.c $(C_SUBDIR)/graphics.c $(wildcard $(DATA_SRC_SUBDIR)/pokemon_graphics/*_table.h) $(MON_PIC_COLORS_PICS)
+	python3 $< $@
+
+$(C_BUILDDIR)/pokemon_icon.o: c_dep += $(DATA_SRC_SUBDIR)/mon_pic_colors.h

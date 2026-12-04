@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle.h"
 #include "graphics.h"
 #include "mail.h"
 #include "palette.h"
@@ -952,10 +953,11 @@ STATIC_ASSERT(PALTAG_EGG_ICON_END <= PALTAG_COLOR_ICON_BASE, EggIconTagsOverlapC
 static struct SpritePalette sColorIcon_DynamicPalette;
 
 // Species-specific icon palettes, used for shinies (icon colors remapped to the species'
-// shiny colors by matching each icon color to the nearest color in the species' normal
-// front palette, then substituting the corresponding shiny front palette color), for
-// species in sIconSpritePaletteSpecies (remapped to their normal sprite colors) and for
-// species with a color variation override (their saturation pull can't be shared).
+// shiny colors by matching each icon color to the nearest color its sprite draws with in
+// the species' normal front palette, then substituting the corresponding shiny front
+// palette color), for species in sIconSpritePaletteSpecies (remapped to their normal
+// sprite colors) and for species with a color variation override (their saturation pull
+// can't be shared).
 // Tag = PALTAG_SPECIES_ICON_BASE + species * 6 + (isShiny * 3) + bucket
 // Must not overlap POKE_ICON_BASE_PAL_TAG (56000-56005) — use 57000+
 #define PALTAG_SPECIES_ICON_BASE 57000
@@ -970,8 +972,11 @@ static struct SpritePalette sColorIcon_DynamicPalette;
 STATIC_ASSERT(PALTAG_SPECIES_ICON_END <= PALTAG_PARTY_ICON_BASE, SpeciesIconTagsOverlapPartyIconTags)
 STATIC_ASSERT(PALTAG_PARTY_ICON_BASE + PARTY_ICON_PALETTE_COUNT <= PALTAG_BOX_ICON_BASE, PartyIconTagsOverlapBoxIconTags)
 
-EWRAM_DATA static u16 sShinyRemap_NormalFrontPal[16] = {0};
-EWRAM_DATA static u16 sShinyRemap_ShinyFrontPal[16] = {0};
+// Sized for Castform, whose palette data is the palettes of all its forms in a row.
+#define SHINY_REMAP_PALETTE_COLORS (NUM_CASTFORM_FORMS * 16)
+
+EWRAM_DATA static u16 sShinyRemap_NormalFrontPal[SHINY_REMAP_PALETTE_COLORS] = {0};
+EWRAM_DATA static u16 sShinyRemap_ShinyFrontPal[SHINY_REMAP_PALETTE_COLORS] = {0};
 
 static u8 LoadIconVariationPalette(const struct SpritePalette *palette, bool8 isPriority, u8 reserve);
 
@@ -1274,9 +1279,13 @@ void FreeEggIconPalettes(void)
 // palette, then substitute the shiny (or, for sIconSpritePaletteSpecies, the normal)
 // front-sprite palette color at that index. This translates the icon's shared-palette
 // colors into the species' own sprite colors.
+// Only the colors the sprite draws with (sMonPicColors) are matched: the other palette
+// slots hold leftovers, like the magenta filler in many shiny palettes.
 // The match weighs differences in hue/chroma above differences in brightness, so
 // gray outlines match the sprite's dark outline rather than a dark body color.
 #define SHINY_REMAP_CHROMA_WEIGHT 3
+
+#include "data/mon_pic_colors.h"
 
 static void BuildRemappedIconPalette(u16 species, u8 iconPalIndex, bool8 isShiny, u16 *outPal)
 {
@@ -1284,6 +1293,7 @@ static void BuildRemappedIconPalette(u16 species, u8 iconPalIndex, bool8 isShiny
     u32 bestDist, dist;
     s32 dr, dg, db;
     const u16 *target = isShiny ? sShinyRemap_ShinyFrontPal : sShinyRemap_NormalFrontPal;
+    u16 drawnColors = sMonPicColors[species];
 
     LZ77UnCompWram(gMonPaletteTable[species].data, sShinyRemap_NormalFrontPal);
     if (isShiny)
@@ -1297,6 +1307,8 @@ static void BuildRemappedIconPalette(u16 species, u8 iconPalIndex, bool8 isShiny
         bestDist = 0xFFFFFFFFu;
         for (j = 1; j < 16; j++)
         {
+            if (!(drawnColors & (1 << j)))
+                continue;
             dr = (s32)(outPal[i] & 0x1F)         - (s32)(sShinyRemap_NormalFrontPal[j] & 0x1F);
             dg = (s32)((outPal[i] >> 5)  & 0x1F) - (s32)((sShinyRemap_NormalFrontPal[j] >> 5)  & 0x1F);
             db = (s32)((outPal[i] >> 10) & 0x1F) - (s32)((sShinyRemap_NormalFrontPal[j] >> 10) & 0x1F);
