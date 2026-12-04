@@ -157,6 +157,138 @@ def frame_rgb(r, door, fr, night=False):
     return out
 
 
+def groups(pixels, reach):
+    """The pixels in groups of ones within reach px of each other (1: touching, diagonals too)."""
+    left, out = set(pixels), []
+    while left:
+        group, todo = set(), [left.pop()]
+        while todo:
+            px, py = todo.pop()
+            group.add((px, py))
+            for q in ((px + dx, py + dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)):
+                if q in left:
+                    left.discard(q)
+                    todo.append(q)
+        out.append(group)
+    return out
+
+
+def swing_overlay(H, day, night, lit, rgbs):
+    """overlay_for for a door that isn't a sliding one (hinged doors, double doors, gates).
+    The door is drawn in the room's own colors too (its outline, dark panels, the line under it), so the open frame
+    can't tell which pixels of a half-open frame are the room: it has the same color at some of the door's pixels
+    (which would light holes in the door) and another at some of the room's (the wall where the floor's light hasn't
+    reached yet, which would stay dark). Per frame, the door is found as a shape instead:
+      - its sure pixels differ from the open frame and aren't in the wall's color; they join into the door's leaves
+        (a group with no color of the door's own is a piece of the floor's edge, not a leaf)
+      - a leaf is everything between its sure pixels, along each row and down each column, less the wall seen in
+        a notch of it, plus what's in the floor's color between it and the line drawn under it
+      - a pixel beside a leaf that differs from the open frame is the line under or beside the door: not lit
+      - the room is everything else in one of its colors
+    Glass keeps its glow as the door swings: a color that's lit wherever the closed door has it.
+    After changing this, look at every door: preview() and tech/door_night_rom_test.py."""
+    from lighter import default_night, lum
+    pixels = [(px, py) for py in range(H) for px in range(16)]
+    opened = rgbs[-1].load()
+    day, night, lit = day.load(), night.load(), lit.load()
+    changed = [p for p in pixels if opened[p] != day[p]]
+    if not changed:
+        return [{p: (f.getpixel(p), night[p]) for p in pixels if lit[p] and f.getpixel(p) == day[p]} for f in rgbs]
+    x0, x1 = min(p[0] for p in changed), max(p[0] for p in changed)
+    y0, y1 = min(p[1] for p in changed), max(p[1] for p in changed)
+    inside = [p for p in pixels if x0 <= p[0] <= x1 and y0 <= p[1] <= y1]
+    cols = {opened[p] for p in changed}             # the room's colors
+    dark = {c for c in cols if lum(c) < 20}         # (default_night warms those)
+    top = [opened[p] for p in inside if p[1] <= (y0 + y1) // 2]
+    wall = max(set(top), key=top.count)
+    glass = {c: sorted(py for px, py in inside if day[px, py] == c) for c in {day[p] for p in inside}
+             if all(lit[p] for p in inside if day[p] == c)}
+
+    def glow(p, c):
+        row = min(glass[c], key=lambda py: abs(py - p[1]))
+        return next(night[px, row] for px in range(x0, x1 + 1) if day[px, row] == c)
+
+    out = []
+    for k, f in enumerate(rgbs):
+        rgb = f.load()
+        door, beside, notch = {}, set(), set()  # door: {pixel: its leaf}
+        if k < len(rgbs) - 1:
+            sure = {p for p in inside if rgb[p] != opened[p] and rgb[p] != wall}
+            under = {p for p in inside if rgb[p] != opened[p] and rgb[p] == wall}  # the wall's color over the floor
+            maybe = {p for p in inside if rgb[p] == opened[p] and rgb[p] != wall}  # the floor, or the door in its color
+            walls = {p for p in inside if rgb[p] == wall}
+            # (the edge of the floor's light, where this frame has it elsewhere than the open one: the floor on one
+            # side of it and the wall on the other)
+            edge = {(px, py) for px, py in sure if rgb[px, py] in dark
+                    and any(a in maybe and b in walls for a, b in (((px + 1, py), (px - 1, py)), ((px - 1, py), (px + 1, py)),
+                                                                   ((px, py + 1), (px, py - 1)), ((px, py - 1), (px, py + 1))))}
+            # (leaves: a 1 px line in the wall's color doesn't part one, the gap between two does. Pixels in the
+            # room's colors alone aren't one: the floor's edge again)
+            parts = [part for part in groups(sure - edge, 1) if any(rgb[p] not in dark for p in part)]
+            leaves = groups(set().union(*parts), 2) if parts else sorted(groups(sure, 2), key=len)[-1:]
+            for n, leaf in enumerate(leaves):
+                for py in {p[1] for p in leaf}:
+                    xs = [p[0] for p in leaf if p[1] == py]
+                    door.update(((px, py), n) for px in range(min(xs), max(xs) + 1))
+                for px in {p[0] for p in leaf}:
+                    ys = [p[1] for p in leaf if p[0] == px]
+                    door.update(((px, py), n) for py in range(min(ys), max(ys) + 1))
+            # (a leaf with a notch: the wall seen in it, joined to the wall beside the leaf, is the room)
+            plain = {p for p in walls if rgb[p] == opened[p]}
+            todo = list(plain - door.keys())
+            while todo:
+                px, py = todo.pop()
+                for q in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)):
+                    if q in plain and q in door:
+                        notch.add(q)
+                        del door[q]
+                        todo.append(q)
+            # A door in the floor's color: it reaches from the rest of the door to the line drawn under it (3 px or
+            # more of the wall's color over the floor), or to more of the same leaf
+            lines = {p for line in groups(under, 1) if len(line) >= 3 for p in line}
+            grew = True
+            while grew:
+                grew = False
+                for dx, dy in ((1, 0), (0, 1)):
+                    for px, py in sorted(maybe - door.keys()):
+                        if (px - dx, py - dy) in maybe and (px - dx, py - dy) not in door:
+                            continue  # not the start of a run
+                        run = [(px, py)]
+                        while (run[-1][0] + dx, run[-1][1] + dy) in maybe and (run[-1][0] + dx, run[-1][1] + dy) not in door:
+                            run.append((run[-1][0] + dx, run[-1][1] + dy))
+                        a, b = (px - dx, py - dy), (run[-1][0] + dx, run[-1][1] + dy)
+                        if b in door and (a in lines or door.get(a) == door[b]):
+                            a, b = b, a
+                        if a in door and (b in lines or door.get(b) == door[a]):
+                            door.update((q, door[a]) for q in run)
+                            grew = True
+            door = set(door)
+            beside = {(px + dx, py + dy) for px, py in door for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))} - door
+            beside = {p for p in beside if x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and rgb[p] != opened[p]}
+            # (unless it runs along the door: then it's the door's own edge)
+            door |= {(px, py) for px, py in edge
+                     if any(q in door or q in beside for q in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)))}
+        o = {}
+        for p in pixels:
+            c = rgb[p]
+            within = x0 <= p[0] <= x1 and y0 <= p[1] <= y1
+            if p in door:
+                if c in glass:
+                    o[p] = (c, glow(p, c))
+                elif c == day[p] and lit[p]:
+                    o[p] = (c, night[p])
+            elif p in beside:
+                continue
+            elif p in notch and c == day[p] and lit[p]:  # (or a dark pane of the door, where it was)
+                o[p] = (c, night[p])
+            elif within and (c in dark or (c == opened[p] and c in cols)):
+                o[p] = (c, default_night(c))
+            elif c == day[p] and lit[p]:
+                o[p] = (c, night[p])
+        out.append(o)
+    return out
+
+
 def overlay_for(r, door, mapname, x, y):
     """Lit pixels per frame: [{(px, py): (day rgb, night rgb)}]: the day color the animation frame shows there and
     the final night color the overlay shows. Pixels showing the interior revealed by the open door
@@ -164,10 +296,13 @@ def overlay_for(r, door, mapname, x, y):
     night glow; sliding glass keeps the glow its color has on that row of the closed door.
     A sliding door's panes are drawn over the room with a 1 px frame in one of the room's own colors, so by day
     that frame only shows against the wall. At night it stays dark, a full line around each pane, and the room is
-    lit wherever it shows (not just where the open door shows that same color)."""
+    lit wherever it shows (not just where the open door shows that same color).
+    Other doors: swing_overlay."""
     from lighter import default_night, lum
     H = door['h']
     day, night, lit = r.closed(mapname, x, y, H)
+    if not door['sliding']:
+        return swing_overlay(H, day, night, lit, [frame_rgb(r, door, fr) for fr in frames_of(door)]), (day, night, lit)
     glow_by_row = {}  # (row, day color) -> night glow color, from the closed door's lit pixels
     for py in range(H):
         for px in range(16):
