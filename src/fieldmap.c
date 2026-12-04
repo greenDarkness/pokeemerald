@@ -530,6 +530,7 @@ static EWRAM_DATA struct
     u16 bottoms[MAX_WATER_BOTTOMS][NUM_BOTTOM_TILES]; // Every bottom layer its open water uses
     u32 firstTiles[NUM_TILES_TOTAL / 32];             // The tiles that start one of them
     u32 plainTiles[NUM_TILES_TOTAL / 32];             // The tiles of open water with an empty top layer
+    u32 surfaceTiles[NUM_TILES_TOTAL / 32];           // The bottom layer tiles of its water and reflective metatiles
     u8 numBottoms;
 } sWaterTiles = {0};
 
@@ -547,10 +548,16 @@ static void LoadWaterTiles(const struct Tileset *tileset)
     sWaterTiles.numBottoms = 0;
     CpuFill32(0, sWaterTiles.firstTiles, sizeof(sWaterTiles.firstTiles));
     CpuFill32(0, sWaterTiles.plainTiles, sizeof(sWaterTiles.plainTiles));
+    CpuFill32(0, sWaterTiles.surfaceTiles, sizeof(sWaterTiles.surfaceTiles));
     for (i = 0; i < NUM_METATILES_IN_PRIMARY; i++)
     {
         behavior = UNPACK_BEHAVIOR(tileset->metatileAttributes[i]);
         tiles = &tileset->metatiles[i * NUM_TILES_PER_METATILE];
+        if (IsWaterDrawnUnderSprites(behavior) || MetatileBehavior_IsReflective(behavior))
+        {
+            for (j = 0; j < NUM_BOTTOM_TILES; j++)
+                SET_TILE(sWaterTiles.surfaceTiles, tiles[j]);
+        }
         if (!IsOpenWater(behavior) || (tiles[0] | tiles[1] | tiles[2] | tiles[3]) == 0)
             continue;
 
@@ -593,10 +600,20 @@ static bool32 IsWaterBottomLayer(const u16 *tiles)
     return FALSE;
 }
 
+// Whether a bottom layer tile is ground: one of the primary tileset's that none of its water
+// or reflective metatiles has. (A secondary tileset's aren't told apart, so they never are.)
+static bool32 IsGroundTile(u32 entry)
+{
+    u32 tile = TILE_ID(entry);
+
+    return tile != 0 && tile < NUM_TILES_IN_PRIMARY && !TEST_TILE(sWaterTiles.surfaceTiles, entry);
+}
+
 // What GetMetatileDrawTiles has worked out for each metatile, for the tilesets and the type of
 // map it was last asked about. It's asked for every metatile that scrolls into view (16 a step).
 #define DRAW_LAYER_UNKNOWN    0xFF
 #define DRAW_LAYER_MOVE_WATER 0x80 // Besides the layer type: covered water, whose plain water tiles go on the bottom layer
+#define DRAW_LAYER_GROUND     0x40 // Besides the layer type: ground on the bottom layer that the top layer leaves bare
 static EWRAM_DATA struct
 {
     const struct Tileset *primaryTileset;
@@ -605,7 +622,8 @@ static EWRAM_DATA struct
     u8 layers[NUM_METATILES_TOTAL];
 } sDrawLayers = {0};
 
-// The layer type a metatile is drawn with (and DRAW_LAYER_MOVE_WATER). See GetMetatileDrawTiles.
+// The layer type a metatile is drawn with (and DRAW_LAYER_MOVE_WATER or DRAW_LAYER_GROUND).
+// See GetMetatileDrawTiles and MapGridGetGroundUnderReflectionsAt.
 static u32 GetMetatileDrawLayer(u32 metatileId, const u16 *tiles)
 {
     const struct MapLayout *layout = gMapHeader.mapLayout;
@@ -632,6 +650,14 @@ static u32 GetMetatileDrawLayer(u32 metatileId, const u16 *tiles)
         {
             if (TEST_TILE(sWaterTiles.plainTiles, tiles[NUM_BOTTOM_TILES + i]))
                 return layerType | DRAW_LAYER_MOVE_WATER;
+        }
+    }
+    else if (!IsWaterDrawnUnderSprites(behavior) && !MetatileBehavior_IsReflective(behavior))
+    {
+        for (i = 0; i < NUM_BOTTOM_TILES; i++)
+        {
+            if (TILE_ID(tiles[NUM_BOTTOM_TILES + i]) == 0 && IsGroundTile(tiles[i]))
+                return layerType | DRAW_LAYER_GROUND;
         }
     }
     return layerType;
@@ -686,9 +712,32 @@ u32 GetMetatileDrawTiles(u32 metatileId, u16 *dest)
                 dest[NUM_BOTTOM_TILES + i] = 0;
             }
         }
-        layer &= ~DRAW_LAYER_MOVE_WATER;
     }
-    return layer;
+    return layer & ~(DRAW_LAYER_MOVE_WATER | DRAW_LAYER_GROUND);
+}
+
+// The tiles (bit n: tile n of a layer) of the metatile at (x, y) where the reflection of an
+// object would show on the ground. Outdoors, cliffs, ledges and the like are drawn over ground
+// that's on BG3 with the water (METATILE_LAYER_TYPE_COVERED), where reflections show as well.
+// Without their graphics there's no telling how much of it a top layer tile hides, so all of
+// the ground counts in a metatile with ground that has nothing over it: the edges and corners,
+// whose other tiles hide little. Ones whose every tile has something over it don't count.
+u32 MapGridGetGroundUnderReflectionsAt(s32 x, s32 y)
+{
+    u32 metatileId = MapGridGetMetatileIdAt(x, y);
+    u16 tiles[NUM_TILES_PER_METATILE];
+    u32 i, ground = 0;
+
+    GetMetatileDrawTiles(metatileId, tiles);
+    if (sDrawLayers.layers[metatileId] & DRAW_LAYER_GROUND)
+    {
+        for (i = 0; i < NUM_BOTTOM_TILES; i++)
+        {
+            if (IsGroundTile(tiles[i]))
+                ground |= 1 << i;
+        }
+    }
+    return ground;
 }
 
 void MapGridSetMetatileIdAt(s32 x, s32 y, u16 metatile)

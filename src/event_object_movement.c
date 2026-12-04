@@ -146,6 +146,7 @@ static void GetGroundEffectFlags_Ripple(struct ObjectEvent *, u32 *);
 static void GetGroundEffectFlags_Seaweed(struct ObjectEvent *, u32 *);
 static void GetGroundEffectFlags_JumpLanding(struct ObjectEvent *, u32 *);
 static u8 ObjectEventGetNearbyReflectionType(struct ObjectEvent *);
+static bool32 IsReflectionOverBareGround(struct ObjectEvent *);
 static u8 GetReflectionTypeByMetatileBehavior(u32);
 static void InitObjectPriorityByElevation(struct Sprite *, u8);
 static void ObjectEventUpdateSubpriority(struct ObjectEvent *, struct Sprite *);
@@ -9591,6 +9592,8 @@ static void GetAllGroundEffectFlags_OnBeginStep(struct ObjectEvent *objEvent, u3
 static void GetAllGroundEffectFlags_OnFinishStep(struct ObjectEvent *objEvent, u32 *flags)
 {
     ObjectEventUpdateMetatileBehaviors(objEvent);
+    // (again: the one from where the step began may not reach here, or have been hidden for the step)
+    GetGroundEffectFlags_Reflection(objEvent, flags);
     GetGroundEffectFlags_ShallowFlowingWater(objEvent, flags);
     GetGroundEffectFlags_SandHeap(objEvent, flags);
     GetGroundEffectFlags_Puddle(objEvent, flags);
@@ -9614,6 +9617,9 @@ static void GetGroundEffectFlags_Reflection(struct ObjectEvent *objEvent, u32 *f
         [REFL_TYPE_WATER - 1] = GROUND_EFFECT_FLAG_WATER_REFLECTION
     };
     u8 reflType = ObjectEventGetNearbyReflectionType(objEvent);
+
+    if (reflType != REFL_TYPE_NONE && IsReflectionOverBareGround(objEvent))
+        reflType = REFL_TYPE_NONE;
 
     if (reflType)
     {
@@ -9822,6 +9828,44 @@ static u8 ObjectEventGetNearbyReflectionType(struct ObjectEvent *objEvent)
 }
 
 #undef RETURN_REFLECTION_TYPE_AT
+
+// Whether the object's reflection would be drawn over ground that nothing hides it on (see
+// MapGridGetGroundUnderReflectionsAt), where it stands or on the way there. A reflection is
+// as wide as the object's sprite and starts under its metatile.
+static bool32 IsReflectionOverBareGround(struct ObjectEvent *objEvent)
+{
+    const struct ObjectEventGraphicsInfo *info = GetObjectEventGraphicsInfo(objEvent->graphicsId);
+    // In 8x8 tiles, 2 to a metatile
+    s32 halfWidth = info->width / 16;
+    s32 left = 2 * min(objEvent->currentCoords.x, objEvent->previousCoords.x) + 1 - halfWidth;
+    s32 right = 2 * max(objEvent->currentCoords.x, objEvent->previousCoords.x) + 1 + halfWidth;
+    s32 top = 2 * (min(objEvent->currentCoords.y, objEvent->previousCoords.y) + 1);
+    s32 bottom = 2 * (max(objEvent->currentCoords.y, objEvent->previousCoords.y) + 1) + info->height / 8;
+    s32 x, y;
+    u32 ground;
+
+    for (y = top >> 1; y <= (bottom - 1) >> 1; y++)
+    {
+        for (x = left >> 1; x <= (right - 1) >> 1; x++)
+        {
+            ground = MapGridGetGroundUnderReflectionsAt(x, y);
+            if (ground == 0)
+                continue;
+            // A metatile at the edge may only have 1 of its 2 columns or rows of tiles under it
+            if (2 * x < left)
+                ground &= ~((1 << 0) | (1 << 2));
+            if (2 * x + 1 >= right)
+                ground &= ~((1 << 1) | (1 << 3));
+            if (2 * y < top)
+                ground &= ~((1 << 0) | (1 << 1));
+            if (2 * y + 1 >= bottom)
+                ground &= ~((1 << 2) | (1 << 3));
+            if (ground != 0)
+                return TRUE;
+        }
+    }
+    return FALSE;
+}
 
 static u8 GetReflectionTypeByMetatileBehavior(u32 behavior)
 {
