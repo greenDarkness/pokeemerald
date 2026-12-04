@@ -721,81 +721,104 @@ const struct Item gItems[] =
         .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
     },
 
-    [ITEM_034] =
+// Johto balls
+
+    [ITEM_LOVE_BALL] =
     {
-        .name = _("????????"),
-        .itemId = ITEM_NONE,
-        .price = 0,
-        .description = sDummyDesc,
-        .pocket = POCKET_ITEMS,
-        .type = ITEM_USE_BAG_MENU,
-        .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
+        .name = _("LOVE BALL"),
+        .itemId = ITEM_LOVE_BALL,
+        .price = 1000,
+        .description = sLoveBallDesc,
+        .pocket = POCKET_POKE_BALLS,
+        .type = ITEM_TO_BALL_NUMBER(ITEM_LOVE_BALL) - FIRST_BALL,
+        .battleUsage = ITEM_B_USE_OTHER,
+        .battleUseFunc = ItemUseInBattle_PokeBall,
+        .secondaryId = ITEM_TO_BALL_NUMBER(ITEM_LOVE_BALL) - FIRST_BALL,
+        .ipCost = 0,
     },
 
-    [ITEM_035] =
+    [ITEM_LURE_BALL] =
     {
-        .name = _("????????"),
-        .itemId = ITEM_NONE,
-        .price = 0,
-        .description = sDummyDesc,
-        .pocket = POCKET_ITEMS,
-        .type = ITEM_USE_BAG_MENU,
-        .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
+        .name = _("LURE BALL"),
+        .itemId = ITEM_LURE_BALL,
+        .price = 1000,
+        .description = sLureBallDesc,
+        .pocket = POCKET_POKE_BALLS,
+        .type = ITEM_TO_BALL_NUMBER(ITEM_LURE_BALL) - FIRST_BALL,
+        .battleUsage = ITEM_B_USE_OTHER,
+        .battleUseFunc = ItemUseInBattle_PokeBall,
+        .secondaryId = ITEM_TO_BALL_NUMBER(ITEM_LURE_BALL) - FIRST_BALL,
+        .ipCost = 0,
     },
 
-    [ITEM_036] =
+    [ITEM_FRIEND_BALL] =
     {
-        .name = _("????????"),
-        .itemId = ITEM_NONE,
-        .price = 0,
-        .description = sDummyDesc,
-        .pocket = POCKET_ITEMS,
-        .type = ITEM_USE_BAG_MENU,
-        .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
+        .name = _("FRIEND BALL"),
+        .itemId = ITEM_FRIEND_BALL,
+        .price = 1000,
+        .description = sFriendBallDesc,
+        .pocket = POCKET_POKE_BALLS,
+        .type = ITEM_TO_BALL_NUMBER(ITEM_FRIEND_BALL) - FIRST_BALL,
+        .battleUsage = ITEM_B_USE_OTHER,
+        .battleUseFunc = ItemUseInBattle_PokeBall,
+        .secondaryId = ITEM_TO_BALL_NUMBER(ITEM_FRIEND_BALL) - FIRST_BALL,
+        .ipCost = 0,
     },
 
-    [ITEM_037] =
+    [ITEM_HEAVY_BALL] =
     {
-        .name = _("????????"),
-        .itemId = ITEM_NONE,
-        .price = 0,
-        .description = sDummyDesc,
-        .pocket = POCKET_ITEMS,
-        .type = ITEM_USE_BAG_MENU,
-        .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
+        .name = _("HEAVY BALL"),
+        .itemId = ITEM_HEAVY_BALL,
+        .price = 1000,
+        .description = sHeavyBallDesc,
+        .pocket = POCKET_POKE_BALLS,
+        .type = ITEM_TO_BALL_NUMBER(ITEM_HEAVY_BALL) - FIRST_BALL,
+        .battleUsage = ITEM_B_USE_OTHER,
+        .battleUseFunc = ItemUseInBattle_PokeBall,
+        .secondaryId = ITEM_TO_BALL_NUMBER(ITEM_HEAVY_BALL) - FIRST_BALL,
+        .ipCost = 0,
     },
 
-    [ITEM_038] =
+    [ITEM_MOON_BALL] =
     {
-        .name = _("????????"),
-        .itemId = ITEM_NONE,
-        .price = 0,
-        .description = sDummyDesc,
-        .pocket = POCKET_ITEMS,
-        .type = ITEM_USE_BAG_MENU,
-        .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
+        .name = _("MOON BALL"),
+        .itemId = ITEM_MOON_BALL,
+        .price = 1000,
+        .description = sMoonBallDesc,
+        .pocket = POCKET_POKE_BALLS,
+        .type = ITEM_TO_BALL_NUMBER(ITEM_MOON_BALL) - FIRST_BALL,
+        .battleUsage = ITEM_B_USE_OTHER,
+        .battleUseFunc = ItemUseInBattle_PokeBall,
+        .secondaryId = ITEM_TO_BALL_NUMBER(ITEM_MOON_BALL) - FIRST_BALL,
+        .ipCost = 0,
     },
 
-    [ITEM_039] =
+    [ITEM_LEVEL_BALL] =
     {
-        .name = _("????????"),
-        .itemId = ITEM_NONE,
-        .price = 0,
-        .description = sDummyDesc,
-        .pocket = POCKET_ITEMS,
-        .type = ITEM_USE_BAG_MENU,
-        .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
+        .name = _("LEVEL BALL"),
+        .itemId = ITEM_LEVEL_BALL,
+        .price = 1000,
+        .description = sLevelBallDesc,
+        .pocket = POCKET_POKE_BALLS,
+        .type = ITEM_TO_BALL_NUMBER(ITEM_LEVEL_BALL) - FIRST_BALL,
+        .battleUsage = ITEM_B_USE_OTHER,
+        .battleUseFunc = ItemUseInBattle_PokeBall,
+        .secondaryId = ITEM_TO_BALL_NUMBER(ITEM_LEVEL_BALL) - FIRST_BALL,
+        .ipCost = 0,
     },
 
-    [ITEM_03A] =
+    [ITEM_FAST_BALL] =
     {
-        .name = _("????????"),
-        .itemId = ITEM_NONE,
-        .price = 0,
-        .description = sDummyDesc,
-        .pocket = POCKET_ITEMS,
-        .type = ITEM_USE_BAG_MENU,
-        .fieldUseFunc = ItemUseOutOfBattle_CannotUse,
+        .name = _("FAST BALL"),
+        .itemId = ITEM_FAST_BALL,
+        .price = 1000,
+        .description = sFastBallDesc,
+        .pocket = POCKET_POKE_BALLS,
+        .type = ITEM_TO_BALL_NUMBER(ITEM_FAST_BALL) - FIRST_BALL,
+        .battleUsage = ITEM_B_USE_OTHER,
+        .battleUseFunc = ItemUseInBattle_PokeBall,
+        .secondaryId = ITEM_TO_BALL_NUMBER(ITEM_FAST_BALL) - FIRST_BALL,
+        .ipCost = 0,
     },
 
     [ITEM_03B] =

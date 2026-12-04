@@ -873,10 +873,34 @@ static u16 DetermineEggSpeciesAndParentSlots(struct DayCare *daycare, u8 *parent
     return eggSpecies;
 }
 
+// The ball the egg's Pokemon will be in: its mother's, or the other parent's if she is a Ditto.
+// Parents of the same species each pass theirs on half of the time. The egg is hatched, so the
+// ball isn't in its Gen 3 ball field unless it is a Poke Ball (see SetBoxMonShownBall).
+static u16 GetInheritedBall(struct DayCare *daycare)
+{
+    u16 species[DAYCARE_MON_COUNT];
+    u32 i, parent;
+
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+        species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
+
+    if (species[0] == species[1])
+        parent = Random() % DAYCARE_MON_COUNT;
+    else if (species[0] == SPECIES_DITTO)
+        parent = 1;
+    else if (species[1] == SPECIES_DITTO)
+        parent = 0;
+    else
+        parent = (GetBoxMonGender(&daycare->mons[0].mon) == MON_FEMALE) ? 0 : 1;
+
+    return GetBoxMonData(&daycare->mons[parent].mon, MON_DATA_POKEBALL);
+}
+
 static void _GiveEggFromDaycare(struct DayCare *daycare)
 {
     struct Pokemon egg;
     u16 species;
+    u16 ball;
     u8 parentSlots[DAYCARE_MON_COUNT];
     bool8 isEgg;
     u8 i;
@@ -888,6 +912,8 @@ static void _GiveEggFromDaycare(struct DayCare *daycare)
     UpdateChain(species);
     
     SetInitialEggData(&egg, species, daycare);
+    ball = GetInheritedBall(daycare);
+    SetMonData(&egg, MON_DATA_POKEBALL, &ball);
     InheritIVs(&egg, daycare);
     BuildEggMoveset(&egg, &daycare->mons[parentSlots[1]].mon, &daycare->mons[parentSlots[0]].mon);
     StoreEggMoveIndices(&egg);

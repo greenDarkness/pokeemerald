@@ -3673,16 +3673,18 @@ static const struct SpriteTemplate sSpriteTemplate_LastUsedBallRButton = {
 static u16 GetPrevBall(u16 currentBall)
 {
     s32 i;
-    for (i = currentBall - 1; i >= FIRST_BALL; i--)
+    s32 current = ITEM_TO_BALL_NUMBER(currentBall);
+
+    for (i = current - 1; i >= FIRST_BALL; i--)
     {
-        if (CheckBagHasItem(i, 1))
-            return i;
+        if (CheckBagHasItem(BALL_NUMBER_TO_ITEM(i), 1))
+            return BALL_NUMBER_TO_ITEM(i);
     }
     // Wrap around
-    for (i = LAST_BALL; i > currentBall; i--)
+    for (i = LAST_BALL_NUMBER; i > current; i--)
     {
-        if (CheckBagHasItem(i, 1))
-            return i;
+        if (CheckBagHasItem(BALL_NUMBER_TO_ITEM(i), 1))
+            return BALL_NUMBER_TO_ITEM(i);
     }
     return currentBall;
 }
@@ -3691,16 +3693,18 @@ static u16 GetPrevBall(u16 currentBall)
 static u16 GetNextBall(u16 currentBall)
 {
     s32 i;
-    for (i = currentBall + 1; i <= LAST_BALL; i++)
+    s32 current = ITEM_TO_BALL_NUMBER(currentBall);
+
+    for (i = current + 1; i <= LAST_BALL_NUMBER; i++)
     {
-        if (CheckBagHasItem(i, 1))
-            return i;
+        if (CheckBagHasItem(BALL_NUMBER_TO_ITEM(i), 1))
+            return BALL_NUMBER_TO_ITEM(i);
     }
     // Wrap around
-    for (i = FIRST_BALL; i < currentBall; i++)
+    for (i = FIRST_BALL; i < current; i++)
     {
-        if (CheckBagHasItem(i, 1))
-            return i;
+        if (CheckBagHasItem(BALL_NUMBER_TO_ITEM(i), 1))
+            return BALL_NUMBER_TO_ITEM(i);
     }
     return currentBall;
 }

@@ -261,7 +261,7 @@ struct BattleResults
     u8 numRevivesUsed;        // 0x4
     u8 playerMonWasDamaged:1; // 0x5
     u8 usedMasterBall:1;      // 0x5
-    u8 caughtMonBall:4;       // 0x5
+    u8 unused:4;              // 0x5 (was caughtMonBall)
     u8 shinyWildMon:1;        // 0x5
     u16 playerMon1Species;    // 0x6
     u8 playerMon1Name[POKEMON_NAME_LENGTH + 1];    // 0x8
@@ -274,8 +274,8 @@ struct BattleResults
     u16 playerMon2Species;    // 0x26
     u16 caughtMonSpecies;     // 0x28
     u8 caughtMonNick[POKEMON_NAME_LENGTH + 1];     // 0x2A
-    u8 filler35;           // 0x35
-    u8 catchAttempts[POKEBALL_COUNT - 1];     // 0x36 Doesn't include Master ball
+    u8 caughtMonBall;         // 0x35 Item id. A Johto ball's doesn't fit in the 4 bits this had at 0x5
+    u8 catchAttempts[POKEBALL_COUNT - 1];     // 0x36 Doesn't include Master ball. Index: ITEM_TO_BALL_NUMBER(ball) - ITEM_ULTRA_BALL
 };
 
 struct BattleTv_Side
@@ -482,6 +482,7 @@ struct BattleStruct
     u8 expShareFinalLevels[PARTY_SIZE];  // Final level for each party member after EXP Share
     u8 expShareLevelUpPhase;  // For iterating through grouped level-up messages
     bool8 conditionDisplaysHidden; // Stat stage and condition badges, toggled with START
+    bool8 fishingEncounter; // The wild Pokemon was hooked with a rod (the Lure Ball works better on it)
 };
 
 // The palaceFlags member of struct BattleStruct contains 1 flag per move to indicate which moves the AI should consider,

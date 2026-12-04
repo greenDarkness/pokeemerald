@@ -919,6 +919,103 @@ static const u8 sBallCatchBonuses[] =
     [ITEM_SAFARI_BALL - ITEM_ULTRA_BALL] = 15
 };
 
+// What the Moon Ball works on: the Pokemon that evolve with a Moon Stone in HeartGold and
+// SoulSilver, what they evolve from and what they evolve into
+static const u16 sMoonBallSpecies[] =
+{
+    SPECIES_NIDORAN_F,
+    SPECIES_NIDORINA,
+    SPECIES_NIDOQUEEN,
+    SPECIES_NIDORAN_M,
+    SPECIES_NIDORINO,
+    SPECIES_NIDOKING,
+    SPECIES_EEVEE,
+    SPECIES_UMBREON,
+    SPECIES_CLEFFA,
+    SPECIES_CLEFAIRY,
+    SPECIES_CLEFABLE,
+    SPECIES_IGGLYBUFF,
+    SPECIES_JIGGLYPUFF,
+    SPECIES_WIGGLYTUFF,
+    SPECIES_SKITTY,
+    SPECIES_DELCATTY,
+};
+
+// The catch rate of the wild Pokemon for a Johto ball. As in HeartGold and SoulSilver these balls
+// change the species' catch rate, which can't go above 255, instead of having a multiplier of
+// their own: a Pokemon that is easy to catch gains less from them.
+//   Fast Ball   x4 if its base Speed is 100 or more
+//   Level Ball  x2 if the player's Pokemon is of a higher level, x4 if of more than twice its
+//               level, x8 if of more than four times its level
+//   Lure Ball   x3 if it was hooked with a rod
+//   Heavy Ball  +20 from 204.8 kg, +30 from 307.2 kg, +40 from 409.6 kg, -20 below 102.4 kg
+//               (HeartGold tests the catch rate there instead of the weight, by mistake, which
+//               takes 20 off every Pokemon below 204.8 kg)
+//   Love Ball   x8 if it is of the species of the player's Pokemon and of the other gender
+//   Moon Ball   x4 on sMoonBallSpecies
+// The Friend Ball has no effect on it: the Pokemon it catches starts out friendly instead
+// (SetCaughtMonMetData).
+static u8 GetJohtoBallCatchRate(u16 ball, u8 baseCatchRate)
+{
+    struct BattlePokemon *playerMon = &gBattleMons[gBattlerAttacker];
+    struct BattlePokemon *wildMon = &gBattleMons[gBattlerTarget];
+    s32 catchRate = baseCatchRate;
+    u32 i, weight;
+
+    switch (ball)
+    {
+    case ITEM_FAST_BALL:
+        if (gSpeciesInfo[wildMon->species].baseSpeed >= 100)
+            catchRate *= 4;
+        break;
+    case ITEM_LEVEL_BALL:
+        if (playerMon->level / 4 > wildMon->level)
+            catchRate *= 8;
+        else if (playerMon->level / 2 > wildMon->level)
+            catchRate *= 4;
+        else if (playerMon->level > wildMon->level)
+            catchRate *= 2;
+        break;
+    case ITEM_LURE_BALL:
+        if (gBattleStruct->fishingEncounter)
+            catchRate *= 3;
+        break;
+    case ITEM_HEAVY_BALL:
+        weight = GetPokedexHeightWeight(SpeciesToNationalPokedexNum(wildMon->species), 1); // in hectograms
+        if (weight >= 4096)
+            catchRate += 40;
+        else if (weight >= 3072)
+            catchRate += 30;
+        else if (weight >= 2048)
+            catchRate += 20;
+        else if (weight < 1024)
+            catchRate -= 20;
+        break;
+    case ITEM_LOVE_BALL:
+        if (playerMon->species == wildMon->species
+         && GetGenderFromSpeciesAndPersonality(playerMon->species, playerMon->personality)
+         != GetGenderFromSpeciesAndPersonality(wildMon->species, wildMon->personality))
+            catchRate *= 8;
+        break;
+    case ITEM_MOON_BALL:
+        for (i = 0; i < ARRAY_COUNT(sMoonBallSpecies); i++)
+        {
+            if (sMoonBallSpecies[i] == wildMon->species)
+            {
+                catchRate *= 4;
+                break;
+            }
+        }
+        break;
+    }
+
+    if (catchRate > 255)
+        catchRate = 255;
+    else if (catchRate < 1)
+        catchRate = 1;
+    return catchRate;
+}
+
 // In Battle Palace, moves are chosen based on the pokemons nature rather than by the player
 // Moves are grouped into "Attack", "Defense", or "Support" (see PALACE_MOVE_GROUP_*)
 // Each nature has a certain percent chance of selecting a move from a particular group
@@ -10934,6 +11031,15 @@ void CalculateCatchResult(void)
             break;
         case ITEM_LUXURY_BALL:
             break; // Keep default multiplier
+        // Johto balls: no multiplier, they change the catch rate (the Friend Ball does neither)
+        case ITEM_LOVE_BALL:
+        case ITEM_LURE_BALL:
+        case ITEM_HEAVY_BALL:
+        case ITEM_MOON_BALL:
+        case ITEM_LEVEL_BALL:
+        case ITEM_FAST_BALL:
+            catchRate = GetJohtoBallCatchRate(gLastUsedItem, catchRate);
+            break;
         case ITEM_PREMIER_BALL:
             {
                 u8 bonus = CatchMinigame_GetBonus();
@@ -11049,10 +11155,12 @@ void CalculateCatchResult(void)
     // Track catch attempts for stats
     if (gLastUsedItem != ITEM_SAFARI_BALL)
     {
+        u32 ball = ITEM_TO_BALL_NUMBER(gLastUsedItem) - ITEM_ULTRA_BALL;
+
         if (gLastUsedItem == ITEM_MASTER_BALL)
             gBattleResults.usedMasterBall = TRUE;
-        else if (gBattleResults.catchAttempts[gLastUsedItem - ITEM_ULTRA_BALL] < 255)
-            gBattleResults.catchAttempts[gLastUsedItem - ITEM_ULTRA_BALL]++;
+        else if (gBattleResults.catchAttempts[ball] < 255)
+            gBattleResults.catchAttempts[ball]++;
     }
 
     // Rolled after the minigame bonus is applied, so a better minigame result also raises the critical chance

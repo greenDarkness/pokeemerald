@@ -3942,6 +3942,37 @@ static const u8 sSubstructPositions[24][4] =
     {3, 2, 1, 0},
 };
 
+STATIC_ASSERT(EGG_MOVES_ARRAY_COUNT <= 10, EggMoveFlagsDontFitTheirBits)
+STATIC_ASSERT(LAST_BALL_NUMBER < (1 << 6), BallNumbersDontFitShownBall)
+STATIC_ASSERT(LAST_JOHTO_BALL <= 0xFF, BallItemIdsDontFitAByte) // MON_DATA_POKEBALL takes a u8
+
+// The ball (item id) a Pokemon is shown in: the one whose number its shownBall has, else the one
+// in its Gen 3 ball field.
+static u16 GetBoxMonShownBall(const struct PokemonSubstruct0 *substruct0, const struct PokemonSubstruct3 *substruct3)
+{
+    u32 number = substruct0->shownBall;
+
+    if (number == 0 || number > LAST_BALL_NUMBER)
+        return substruct3->pokeball;
+    return BALL_NUMBER_TO_ITEM(number);
+}
+
+// Puts a Pokemon in a ball. Other games only see its Gen 3 ball field, which has no room for the
+// Johto balls, and to them a hatched Pokemon (met level 0, which most Pokemon caught here are
+// given too: see src/data/overrides.h) can only be in a Poke Ball. Such a Pokemon gets a Poke Ball
+// in that field and the number of its ball in shownBall. Any other is stored as in the vanilla
+// games.
+static void SetBoxMonShownBall(struct PokemonSubstruct0 *substruct0, struct PokemonSubstruct3 *substruct3, u16 ball)
+{
+    u32 number = ITEM_TO_BALL_NUMBER(ball);
+
+    if (number > LAST_BALL || substruct3->metLevel == 0)
+        substruct3->pokeball = ITEM_POKE_BALL;
+    else
+        substruct3->pokeball = ball;
+    substruct0->shownBall = (number != substruct3->pokeball) ? number : 0;
+}
+
 // The order of a mon's substructs: personality % 24. Everything that reads or writes a mon's
 // data needs it, and the division routine that % compiles to takes longer than the rest of
 // a read put together. 24 is 8 * 3, and as 16 is one more than a multiple of 3, a number has
@@ -4176,7 +4207,7 @@ u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
         retVal = substruct0->friendship;
         break;
     case MON_DATA_EGG_MOVE_FLAGS:
-        retVal = substruct0->filler;
+        retVal = substruct0->eggMoveFlags;
         break;
     case MON_DATA_MOVE1:
     case MON_DATA_MOVE2:
@@ -4239,6 +4270,9 @@ u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
         retVal = substruct3->metGame;
         break;
     case MON_DATA_POKEBALL:
+        retVal = GetBoxMonShownBall(substruct0, substruct3);
+        break;
+    case MON_DATA_GEN3_POKEBALL:
         retVal = substruct3->pokeball;
         break;
     case MON_DATA_OT_GENDER:
@@ -4589,7 +4623,7 @@ void SetBoxMonData(struct BoxPokemon *boxMon, s32 field, const void *dataArg)
         SET8(substruct0->friendship);
         break;
     case MON_DATA_EGG_MOVE_FLAGS:
-        SET16(substruct0->filler);
+        SET16(substruct0->eggMoveFlags);
         break;
     case MON_DATA_MOVE1:
     case MON_DATA_MOVE2:
@@ -4648,16 +4682,29 @@ void SetBoxMonData(struct BoxPokemon *boxMon, s32 field, const void *dataArg)
     case MON_DATA_MET_LEVEL:
     {
         u8 metLevel = *data;
+        // The ball of a hatched Pokemon is stored differently (see SetBoxMonShownBall)
+        u16 ball = GetBoxMonShownBall(substruct0, substruct3);
+        bool32 wasHatched = (substruct3->metLevel == 0);
+
         substruct3->metLevel = metLevel;
+        if (wasHatched != (substruct3->metLevel == 0))
+            SetBoxMonShownBall(substruct0, substruct3, ball);
         break;
     }
     case MON_DATA_MET_GAME:
         SET8(substruct3->metGame);
         break;
     case MON_DATA_POKEBALL:
+        SetBoxMonShownBall(substruct0, substruct3, *data);
+        break;
+    case MON_DATA_GEN3_POKEBALL:
     {
-        u8 pokeball = *data;
-        substruct3->pokeball = pokeball;
+        // Another ball for other games to see: it is still shown in the ball it was
+        u16 ball = GetBoxMonShownBall(substruct0, substruct3);
+        u32 number = ITEM_TO_BALL_NUMBER(ball);
+
+        substruct3->pokeball = *data;
+        substruct0->shownBall = (number != substruct3->pokeball) ? number : 0;
         break;
     }
     case MON_DATA_OT_GENDER:
@@ -4852,6 +4899,39 @@ void SetBoxMonData(struct BoxPokemon *boxMon, s32 field, const void *dataArg)
 void CopyMon(void *dest, void *src, size_t size)
 {
     memcpy(dest, src, size);
+}
+
+// A hatched Pokemon in a ball other than a Poke Ball: one caught and given hatched met data, or
+// put in that ball by the ball swapper, before such Pokemon were kept in a Poke Ball (see
+// SetBoxMonShownBall). Stores its ball the way it would be now. It is still shown in that ball.
+static void UpdateBoxMonBallStorage(struct BoxPokemon *boxMon)
+{
+    u8 ball;
+
+    if (!boxMon->hasSpecies || boxMon->isBadEgg)
+        return;
+    if (GetBoxMonData(boxMon, MON_DATA_GEN3_POKEBALL, NULL) == ITEM_POKE_BALL
+     || GetBoxMonData(boxMon, MON_DATA_MET_LEVEL, NULL) != 0)
+        return;
+
+    ball = GetBoxMonData(boxMon, MON_DATA_POKEBALL, NULL);
+    SetBoxMonData(boxMon, MON_DATA_POKEBALL, &ball);
+}
+
+// For a save from before hatched Pokemon were kept in a Poke Ball: see UpdateBoxMonBallStorage.
+void UpdateSavedMonsBallStorage(void)
+{
+    u32 i, j;
+
+    for (i = 0; i < PARTY_SIZE; i++)
+        UpdateBoxMonBallStorage(&gPlayerParty[i].box);
+    for (i = 0; i < TOTAL_BOXES_COUNT; i++)
+    {
+        for (j = 0; j < IN_BOX_COUNT; j++)
+            UpdateBoxMonBallStorage(GetBoxedMonPtr(i, j));
+    }
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+        UpdateBoxMonBallStorage(&gSaveBlock1Ptr->daycare.mons[i].mon);
 }
 
 u8 GiveMonToPlayer(struct Pokemon *mon)

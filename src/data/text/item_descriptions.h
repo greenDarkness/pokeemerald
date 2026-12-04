@@ -65,6 +65,42 @@ static const u8 sPremierBallDesc[] = _(
     "in commemoration\n"
     "of some event.");
 
+// Johto balls
+static const u8 sLoveBallDesc[] = _(
+    "Best on your own\n"
+    "POKéMON's kind, of\n"
+    "the other gender.");
+
+static const u8 sLureBallDesc[] = _(
+    "A BALL that is\n"
+    "best for POKéMON\n"
+    "hooked by a ROD.");
+
+static const u8 sFriendBallDesc[] = _(
+    "A BALL that makes\n"
+    "caught POKéMON\n"
+    "more friendly.");
+
+static const u8 sHeavyBallDesc[] = _(
+    "A BALL that is\n"
+    "best for heavy\n"
+    "POKéMON.");
+
+static const u8 sMoonBallDesc[] = _(
+    "Best for POKéMON\n"
+    "that evolve with\n"
+    "a MOON STONE.");
+
+static const u8 sLevelBallDesc[] = _(
+    "Best for POKéMON\n"
+    "of a lower level\n"
+    "than your own.");
+
+static const u8 sFastBallDesc[] = _(
+    "A BALL that is\n"
+    "best for fast\n"
+    "POKéMON.");
+
 // Medicine
 static const u8 sPotionDesc[] = _(
     "Restores the HP\n"

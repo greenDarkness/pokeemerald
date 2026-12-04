@@ -5,6 +5,7 @@
 void SetCaughtMonMetData(struct Pokemon *mon);
 void TrySetHatchedMet(struct Pokemon *mon);
 bool8 DoesCaughtMonGetOverrideName(struct Pokemon *mon);
+u16 GetMonOverrideBall(struct Pokemon *mon);
 bool32 IsColosseumTrainerId(u16 trainerId, u16 secretId);
 void GetMonIVs(struct Pokemon *mon, u8 *ivs);
 

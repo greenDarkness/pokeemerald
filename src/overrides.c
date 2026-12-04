@@ -30,6 +30,9 @@
 #define OVERRIDE_NATIONAL_RIBBON (1 << 0) // gets the National Ribbon (a purified Shadow Pokemon has it)
 #define OVERRIDE_MALE_TRAINER    (1 << 1) // its trainer is recorded as male, whatever the player is
 
+// The friendship a Pokemon caught in a Friend Ball starts out with
+#define FRIEND_BALL_FRIENDSHIP 200
+
 // A trainer other than the player for a met data override's Pokemon. The secret ID is 0, unless
 // the Pokemon is shiny (see FindShinySecretId).
 struct OverrideTrainer
@@ -50,7 +53,7 @@ struct MetDataOverride
     u8 metLocation;  // met location that isn't a map here, instead of .map
     u8 language;     // LANGUAGE_*, 0 = keep the game's own
     u8 flags;        // OVERRIDE_*
-    u16 ball;        // ITEM_*, 0 = keep the ball it was caught in
+    u16 ball;        // ITEM_*, 0 = the ball it was caught in. The ball other games see (MON_DATA_GEN3_POKEBALL)
     const u8 *nickname;
     const struct OverrideTrainer *trainer;
     u16 moves[MAX_MON_MOVES];
@@ -432,10 +435,11 @@ static void ApplyOverrideDetails(struct Pokemon *mon, const struct MetDataOverri
         SetMonData(mon, MON_DATA_LANGUAGE, &override->language);
     if (override->nickname != NULL)
         SetMonName(mon, MON_DATA_NICKNAME, override->nickname, POKEMON_NAME_LENGTH, language);
+    // The ball other games see: it is still shown in the ball it was caught in
     if (override->ball != ITEM_NONE)
     {
         value = override->ball;
-        SetMonData(mon, MON_DATA_POKEBALL, &value);
+        SetMonData(mon, MON_DATA_GEN3_POKEBALL, &value);
     }
     if (override->flags & OVERRIDE_NATIONAL_RIBBON)
     {
@@ -563,6 +567,28 @@ static bool32 IsCaughtMonMetAt(u16 species)
     return (gBattleTypeFlags & BATTLE_TYPE_LEGENDARY) || !IsCaughtAsHatched(species);
 }
 
+// The ball the Pokemon's met data override gave it for other games to see (ITEM_NONE if none).
+// Whatever ball it is put in later, that one has to stay in its Gen 3 ball field.
+u16 GetMonOverrideBall(struct Pokemon *mon)
+{
+    u16 species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+    metloc_u8_t metLocation = GetMonData(mon, MON_DATA_MET_LOCATION, NULL);
+    u8 metGame = GetMonData(mon, MON_DATA_MET_GAME, NULL);
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sMetDataOverrides); i++)
+    {
+        const struct MetDataOverride *override = &sMetDataOverrides[i];
+
+        if (override->ball != ITEM_NONE
+         && override->species == species
+         && GetMapOrMetLocation(override->map, override->metLocation) == metLocation
+         && (override->metGame == 0 || override->metGame == metGame))
+            return override->ball;
+    }
+    return ITEM_NONE;
+}
+
 // Whether the wild Pokemon will be given a name by a met data override once caught, so the player
 // isn't asked to name it.
 bool8 DoesCaughtMonGetOverrideName(struct Pokemon *mon)
@@ -579,16 +605,18 @@ bool8 DoesCaughtMonGetOverrideName(struct Pokemon *mon)
     return FindIvPoolChoices(mon, override, GetLegalIvTable(override), &filter) != 0;
 }
 
-// Sets the met data of a Pokemon caught in battle (see src/data/overrides.h).
+// Sets the met data of a Pokemon caught in battle (see src/data/overrides.h), and the friendship it
+// starts out with.
 void SetCaughtMonMetData(struct Pokemon *mon)
 {
     u16 species = GetMonData(mon, MON_DATA_SPECIES, NULL);
     metloc_u8_t metLocation = GetCurrentRegionMapSectionId();
     u8 metLevel;
+    u8 friendship;
 
     if (!IsCaughtMonMetAt(species))
     {
-        u8 friendship = 120; // Hatched eggs always have friendship 120
+        friendship = 120; // Hatched eggs always have friendship 120
 
         metLevel = 0; // Met level 0 displays as "hatched at" on summary screen
         SetMonData(mon, MON_DATA_MET_LOCATION, &metLocation);
@@ -602,6 +630,13 @@ void SetCaughtMonMetData(struct Pokemon *mon)
         SetMonData(mon, MON_DATA_MET_LOCATION, &metLocation);
         SetMonData(mon, MON_DATA_MET_LEVEL, &metLevel);
         TryApplyMetDataOverride(mon, species, metLocation);
+    }
+
+    // The Friend Ball's effect, as in HeartGold and SoulSilver
+    if (GetMonData(mon, MON_DATA_POKEBALL, NULL) == ITEM_FRIEND_BALL)
+    {
+        friendship = FRIEND_BALL_FRIENDSHIP;
+        SetMonData(mon, MON_DATA_FRIENDSHIP, &friendship);
     }
 }
 

@@ -2164,6 +2164,7 @@ void CB2_ContinueSavedGame(void)
     if (gSaveFileStatus == SAVE_STATUS_ERROR)
         ResetWinStreaks();
 
+    UpdateSavedMonsBallStorage();
     LoadSaveblockMapHeader();
     ClearDiveAndHoleWarps();
     if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)

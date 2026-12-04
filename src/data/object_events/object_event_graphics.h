@@ -396,7 +396,6 @@ const u32 gObjectEventPic_CherishBall[] = INCGFX_U32("graphics/object_events/pic
 const u32 gObjectEventPic_ParkBall[] = INCGFX_U32("graphics/object_events/pics/misc/ball_park.png", ".4bpp", "-mwidth 2 -mheight 4");
 #endif
 // Gen II/Johto Apricorns
-#ifdef ITEM_FAST_BALL
 const u32 gObjectEventPic_FastBall[] = INCGFX_U32("graphics/object_events/pics/misc/ball_fast.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_LevelBall[] = INCGFX_U32("graphics/object_events/pics/misc/ball_level.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_LureBall[] = INCGFX_U32("graphics/object_events/pics/misc/ball_lure.png", ".4bpp", "-mwidth 2 -mheight 4");
@@ -404,6 +403,7 @@ const u32 gObjectEventPic_HeavyBall[] = INCGFX_U32("graphics/object_events/pics/
 const u32 gObjectEventPic_LoveBall[] = INCGFX_U32("graphics/object_events/pics/misc/ball_love.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_FriendBall[] = INCGFX_U32("graphics/object_events/pics/misc/ball_friend.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_MoonBall[] = INCGFX_U32("graphics/object_events/pics/misc/ball_moon.png", ".4bpp", "-mwidth 2 -mheight 4");
+#ifdef ITEM_SPORT_BALL
 const u32 gObjectEventPic_SportBall[] = INCGFX_U32("graphics/object_events/pics/misc/ball_sport.png", ".4bpp", "-mwidth 2 -mheight 4");
 #endif
 // Gen V

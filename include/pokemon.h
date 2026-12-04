@@ -97,6 +97,7 @@ enum {
     MON_DATA_NATURE,
     MON_DATA_EGG_MOVE_FLAGS,
     MON_DATA_DEOXYS_FORM,
+    MON_DATA_GEN3_POKEBALL, // The ball other games see. MON_DATA_POKEBALL is the ball it is shown in (see struct PokemonSubstruct3)
 };
 
 struct PokemonSubstruct0
@@ -106,7 +107,9 @@ struct PokemonSubstruct0
     u32 experience;
     u8 ppBonuses;
     u8 friendship;
-    u16 filler;
+    // The vanilla games don't use these 16 bits, and ignore them in a Pokemon they are traded.
+    u16 eggMoveFlags:10; // A bit per egg move of its species that it has known (StoreEggMoveIndices)
+    u16 shownBall:6;     // Number of the ball it is shown in (ITEM_TO_BALL_NUMBER), 0 if that is `pokeball` below
 };
 
 struct PokemonSubstruct1
@@ -138,6 +141,10 @@ struct PokemonSubstruct3
 
  /* 0x02 */ u16 metLevel:7;
  /* 0x02 */ u16 metGame:4;
+ // The ball other games see (MON_DATA_GEN3_POKEBALL). They don't know the Johto balls, and a hatched
+ // Pokemon (met level 0) is only legal in a Poke Ball, so this is a Poke Ball for a Pokemon caught
+ // in a Johto ball or one that is hatched, and the ball it is really in is PokemonSubstruct0's
+ // shownBall. MON_DATA_POKEBALL reads that ball, and stores a ball by these rules.
  /* 0x03 */ u16 pokeball:4;
  /* 0x03 */ u16 otGender:1;
 
@@ -477,6 +484,7 @@ u32 GetBoxMonData2(struct BoxPokemon *boxMon, s32 field);
 
 void SetMonData(struct Pokemon *mon, s32 field, const void *dataArg);
 void SetBoxMonData(struct BoxPokemon *boxMon, s32 field, const void *dataArg);
+void UpdateSavedMonsBallStorage(void);
 void CopyMon(void *dest, void *src, size_t size);
 u8 GiveMonToPlayer(struct Pokemon *mon);
 u8 CalculatePlayerPartyCount(void);

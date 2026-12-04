@@ -40,6 +40,27 @@ const u32 gItemIconPalette_LuxuryBall[] = INCGFX_U32("graphics/items/icon_palett
 
 const u32 gItemIcon_PremierBall[] = INCGFX_U32("graphics/items/icons/premier_ball.png", ".4bpp.lz");
 
+const u32 gItemIcon_LoveBall[] = INCGFX_U32("graphics/items/icons/love_ball.png", ".4bpp.lz");
+const u32 gItemIconPalette_LoveBall[] = INCGFX_U32("graphics/items/icon_palettes/love_ball.pal", ".gbapal.lz");
+
+const u32 gItemIcon_LureBall[] = INCGFX_U32("graphics/items/icons/lure_ball.png", ".4bpp.lz");
+const u32 gItemIconPalette_LureBall[] = INCGFX_U32("graphics/items/icon_palettes/lure_ball.pal", ".gbapal.lz");
+
+const u32 gItemIcon_FriendBall[] = INCGFX_U32("graphics/items/icons/friend_ball.png", ".4bpp.lz");
+const u32 gItemIconPalette_FriendBall[] = INCGFX_U32("graphics/items/icon_palettes/friend_ball.pal", ".gbapal.lz");
+
+const u32 gItemIcon_HeavyBall[] = INCGFX_U32("graphics/items/icons/heavy_ball.png", ".4bpp.lz");
+const u32 gItemIconPalette_HeavyBall[] = INCGFX_U32("graphics/items/icon_palettes/heavy_ball.pal", ".gbapal.lz");
+
+const u32 gItemIcon_MoonBall[] = INCGFX_U32("graphics/items/icons/moon_ball.png", ".4bpp.lz");
+const u32 gItemIconPalette_MoonBall[] = INCGFX_U32("graphics/items/icon_palettes/moon_ball.pal", ".gbapal.lz");
+
+const u32 gItemIcon_LevelBall[] = INCGFX_U32("graphics/items/icons/level_ball.png", ".4bpp.lz");
+const u32 gItemIconPalette_LevelBall[] = INCGFX_U32("graphics/items/icon_palettes/level_ball.pal", ".gbapal.lz");
+
+const u32 gItemIcon_FastBall[] = INCGFX_U32("graphics/items/icons/fast_ball.png", ".4bpp.lz");
+const u32 gItemIconPalette_FastBall[] = INCGFX_U32("graphics/items/icon_palettes/fast_ball.pal", ".gbapal.lz");
+
 // Medicine
 
 const u32 gItemIcon_Potion[] = INCGFX_U32("graphics/items/icons/potion.png", ".4bpp.lz");

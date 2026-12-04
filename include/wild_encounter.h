@@ -42,6 +42,7 @@ extern const struct WildPokemonHeader gWildMonHeaders[];
 
 // Encounter type: 0 = normal, 1 = dangerous, 2 = severe
 extern u8 gDangerousEncounterType;
+extern bool8 gFishingEncounterPending;
 
 void DisableWildEncounters(bool8 disabled);
 void InitFeebasSeed(void);

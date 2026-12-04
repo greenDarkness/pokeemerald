@@ -273,6 +273,19 @@ static const struct MenuAction MultichoiceList_HoneyQuantity[] =
     {gText_Exit},
 };
 
+// In the order AzaleaTown_KurtsHouse_EventScript_Kurt2 expects
+static const struct MenuAction MultichoiceList_KurtBalls[] =
+{
+    {gText_KurtLoveBall},
+    {gText_KurtLureBall},
+    {gText_KurtFriendBall},
+    {gText_KurtHeavyBall},
+    {gText_KurtMoonBall},
+    {gText_KurtFastBall},
+    {gText_KurtLevelBall},
+    {gText_Exit},
+};
+
 static const struct MenuAction MultichoiceList_MachBikeInfo[] =
 {
     {gText_HowToRide},
@@ -1070,6 +1083,7 @@ static const struct MultichoiceListStruct sMultichoiceLists[] =
     [MULTI_TRADE_REGION]               = MULTICHOICE(MultichoiceList_TradeRegion),
     [MULTI_TRAINER_SCHOOL_WHITEBOARD]  = MULTICHOICE(MultichoiceList_TrainerSchoolWhiteboard),
     [MULTI_HONEY_QUANTITY]             = MULTICHOICE(MultichoiceList_HoneyQuantity),
+    [MULTI_KURT_BALLS]                 = MULTICHOICE(MultichoiceList_KurtBalls),
 };
 
 const u8 *const gStdStrings[] =

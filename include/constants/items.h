@@ -7,6 +7,7 @@ enum {
     // Balls
     // Note: If moving ball IDs around, updating FIRST_BALL/LAST_BALL is not sufficient
     //       Several places expect the ball IDs to be first and contiguous (e.g. gBattlescriptsForBallThrow and MON_DATA_POKEBALL)
+    //       The Johto balls are further down (ITEM_LOVE_BALL): use IS_ITEM_BALL to tell whether an item is a ball.
     ITEM_MASTER_BALL,
     ITEM_ULTRA_BALL,
     ITEM_GREAT_BALL,
@@ -62,13 +63,16 @@ enum {
     ITEM_BLUE_SHARD,
     ITEM_YELLOW_SHARD,
     ITEM_GREEN_SHARD,
-    ITEM_034,
-    ITEM_035,
-    ITEM_036,
-    ITEM_037,
-    ITEM_038,
-    ITEM_039,
-    ITEM_03A,
+
+    // Johto balls (see FIRST_JOHTO_BALL), in ids the vanilla games leave unused
+    ITEM_LOVE_BALL,
+    ITEM_LURE_BALL,
+    ITEM_FRIEND_BALL,
+    ITEM_HEAVY_BALL,
+    ITEM_MOON_BALL,
+    ITEM_LEVEL_BALL,
+    ITEM_FAST_BALL,
+
     ITEM_03B,
     ITEM_03C,
     ITEM_03D,
@@ -433,6 +437,26 @@ enum {
 
 #define FIRST_BALL ITEM_MASTER_BALL
 #define LAST_BALL  ITEM_PREMIER_BALL
+
+// The Johto balls are outside of FIRST_BALL-LAST_BALL: putting them right after it would move the
+// id of every vanilla item. Their ids fit in a byte, like those of the other balls.
+#define FIRST_JOHTO_BALL ITEM_LOVE_BALL
+#define LAST_JOHTO_BALL  ITEM_FAST_BALL
+
+#define IS_ITEM_JOHTO_BALL(item) ((item) >= FIRST_JOHTO_BALL && (item) <= LAST_JOHTO_BALL)
+#define IS_ITEM_BALL(item)       (((item) >= FIRST_BALL && (item) <= LAST_BALL) || IS_ITEM_JOHTO_BALL(item))
+
+// Ball numbers count the balls without the gap in their item ids: a vanilla ball's number is its
+// item id, the Johto balls follow. 0 for an item that isn't a ball.
+// A Pokemon's data can hold the number of the ball it is shown in (MON_DATA_POKEBALL), so a ball's
+// number must never change.
+#define FIRST_JOHTO_BALL_NUMBER (LAST_BALL + 1)
+#define LAST_BALL_NUMBER        (FIRST_JOHTO_BALL_NUMBER + LAST_JOHTO_BALL - FIRST_JOHTO_BALL)
+
+#define ITEM_TO_BALL_NUMBER(item) (IS_ITEM_JOHTO_BALL(item) ? (item) - FIRST_JOHTO_BALL + FIRST_JOHTO_BALL_NUMBER \
+                                 : (item) <= LAST_BALL      ? (item)                                              \
+                                                            : 0)
+#define BALL_NUMBER_TO_ITEM(number) ((number) >= FIRST_JOHTO_BALL_NUMBER ? (number) - FIRST_JOHTO_BALL_NUMBER + FIRST_JOHTO_BALL : (number))
 
 #define FIRST_MAIL_INDEX ITEM_ORANGE_MAIL
 

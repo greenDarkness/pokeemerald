@@ -625,6 +625,7 @@ static void CreateHatchedMon(struct Pokemon *egg, struct Pokemon *temp)
     u8 ppBonuses;
     u32 ivs[NUM_STATS];
     u16 eggMoveFlags;
+    u16 ball;
 
     species = GetMonData(egg, MON_DATA_SPECIES);
 
@@ -649,6 +650,8 @@ static void CreateHatchedMon(struct Pokemon *egg, struct Pokemon *temp)
 
     // Preserve egg move flags across hatching
     eggMoveFlags = GetMonData(egg, MON_DATA_EGG_MOVE_FLAGS, 0);
+    // The ball a Day Care egg got from a parent (GetInheritedBall)
+    ball = GetMonData(egg, MON_DATA_POKEBALL);
 
     CreateMon(temp, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, TRUE, personality, OT_ID_PLAYER_ID, 0);
 
@@ -674,6 +677,7 @@ static void CreateHatchedMon(struct Pokemon *egg, struct Pokemon *temp)
     
     // Restore egg move flags
     SetMonData(temp, MON_DATA_EGG_MOVE_FLAGS, &eggMoveFlags);
+    SetMonData(temp, MON_DATA_POKEBALL, &ball);
 
     *egg = *temp;
 }
@@ -683,7 +687,6 @@ static void AddHatchedMonToParty(u8 id)
     u8 isEgg = 0x46; // ?
     u16 species;
     u8 name[POKEMON_NAME_LENGTH + 1];
-    u16 ball;
     u16 metLevel;
     metloc_u8_t metLocation;
     struct Pokemon *mon;
@@ -710,9 +713,6 @@ static void AddHatchedMonToParty(u8 id)
     GetSetPokedexFlag(species, FLAG_SET_CAUGHT);
 
     GetMonNickname2(mon, gStringVar1);
-
-    ball = ITEM_POKE_BALL;
-    SetMonData(mon, MON_DATA_POKEBALL, &ball);
 
     // A met level of 0 is interpreted on the summary screen as "hatched at"
     metLevel = 0;

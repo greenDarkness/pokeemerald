@@ -2,6 +2,7 @@
 #include "ball_swap.h"
 #include "item.h"
 #include "item_menu.h"
+#include "overrides.h"
 #include "pokemon.h"
 #include "event_data.h"
 #include "overworld.h"
@@ -28,11 +29,14 @@ void Script_BallSwapOpenBagMenu(void)
 // Swap the ball of the selected Pokemon
 // VAR_0x8004 = party slot
 // gSpecialVar_ItemId = new ball item ID
+// MON_DATA_POKEBALL is the ball the Pokemon is shown in, and decides how to store it: a hatched
+// Pokemon or one put in a Johto ball has a Poke Ball as far as other games can tell.
 void SwapPartyMonBall(void)
 {
     u8 partySlot = gSpecialVar_0x8004;
     u16 newBall = gSpecialVar_ItemId;
     u16 oldBall;
+    u16 overrideBall;
     
     if (partySlot < PARTY_SIZE && GetMonData(&gPlayerParty[partySlot], MON_DATA_SPECIES) != SPECIES_NONE)
     {
@@ -44,6 +48,11 @@ void SwapPartyMonBall(void)
         {
             // Set the new ball on the Pokemon
             SetMonData(&gPlayerParty[partySlot], MON_DATA_POKEBALL, &newBall);
+
+            // The ball a met data override gave it stays the one other games see
+            overrideBall = GetMonOverrideBall(&gPlayerParty[partySlot]);
+            if (overrideBall != ITEM_NONE)
+                SetMonData(&gPlayerParty[partySlot], MON_DATA_GEN3_POKEBALL, &overrideBall);
             
             // Return the old ball to the player's bag
             AddBagItem(oldBall, 1);

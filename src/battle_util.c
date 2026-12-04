@@ -329,7 +329,7 @@ void HandleAction_ThrowBall(void)
     gLastUsedBall = gLastUsedItem;
     
     // Run the ball throw script
-    gBattlescriptCurrInstr = gBattlescriptsForBallThrow[gLastUsedItem];
+    gBattlescriptCurrInstr = gBattlescriptsForBallThrow[ITEM_TO_BALL_NUMBER(gLastUsedItem)];
     
     gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;
 }
@@ -408,9 +408,9 @@ void HandleAction_UseItem(void)
     ClearFuryCutterDestinyBondGrudge(gBattlerAttacker);
     gLastUsedItem = gBattleBufferB[gBattlerAttacker][1] | (gBattleBufferB[gBattlerAttacker][2] << 8);
 
-    if (gLastUsedItem <= LAST_BALL) // is ball
+    if (gLastUsedItem <= LAST_BALL || IS_ITEM_JOHTO_BALL(gLastUsedItem)) // is ball
     {
-        gBattlescriptCurrInstr = gBattlescriptsForBallThrow[gLastUsedItem];
+        gBattlescriptCurrInstr = gBattlescriptsForBallThrow[ITEM_TO_BALL_NUMBER(gLastUsedItem)];
     }
     else if (gLastUsedItem == ITEM_POKE_DOLL || gLastUsedItem == ITEM_FLUFFY_TAIL)
     {

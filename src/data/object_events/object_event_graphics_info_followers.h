@@ -1327,7 +1327,6 @@ const struct ObjectEventGraphicsInfo gPokeballGraphics[POKEBALL_COUNT] = {
     POKEBALL_GFX_INFO(PARK),
     #endif
     // Gen II/Johto Apricorn pokeballs
-    #ifdef ITEM_FAST_BALL
     POKEBALL_GFX_INFO(FAST),
     POKEBALL_GFX_INFO(LEVEL),
     POKEBALL_GFX_INFO(LURE),
@@ -1335,6 +1334,7 @@ const struct ObjectEventGraphicsInfo gPokeballGraphics[POKEBALL_COUNT] = {
     POKEBALL_GFX_INFO(LOVE),
     POKEBALL_GFX_INFO(FRIEND),
     POKEBALL_GFX_INFO(MOON),
+    #ifdef ITEM_SPORT_BALL
     POKEBALL_GFX_INFO(SPORT),
     #endif
     // Gen V

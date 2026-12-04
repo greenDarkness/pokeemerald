@@ -121,6 +121,9 @@ EWRAM_DATA static u32 sFeebasRngValue = 0;
 #define FEEBAS_MAX_DAYS 14
 #define FEEBAS_CHANCE_RANGE (FEEBAS_MAX_DAYS - FEEBAS_MIN_DAYS)
 EWRAM_DATA u8 gDangerousEncounterType = 0; // 0 = normal, 1 = , 2 = severe
+// The battle about to start is with a Pokemon hooked with a rod. The battle takes it over when it
+// starts (BattleStartClearSetData), so it never carries over to another battle.
+EWRAM_DATA bool8 gFishingEncounterPending = FALSE;
 EWRAM_DATA static u16 sRepellentFogSteps = 0;
 EWRAM_DATA static bool8 sSweetScentActive = FALSE;
 EWRAM_DATA static bool8 sSweetScentBattle = FALSE;
@@ -1992,6 +1995,7 @@ void FishingWildEncounter(u8 rod)
     }
     IncrementGameStat(GAME_STAT_FISHING_ENCOUNTERS);
     SetPokemonAnglerSpecies(species);
+    gFishingEncounterPending = TRUE;
     BattleSetup_StartWildBattle();
 }
 

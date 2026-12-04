@@ -52,6 +52,7 @@
 #include "tv.h"
 #include "field_specials.h"
 #include "util.h"
+#include "wild_encounter.h"
 #include "window.h"
 #include "constants/abilities.h"
 #include "constants/battle_move_effects.h"
@@ -3569,6 +3570,8 @@ static void BattleStartClearSetData(void)
     gBattleStruct->safariEscapeFactor = 3;
     gBattleStruct->wildVictorySong = 0;
     gBattleStruct->moneyMultiplier = 1;
+    gBattleStruct->fishingEncounter = gFishingEncounterPending;
+    gFishingEncounterPending = FALSE;
 
     for (i = 0; i < 8; i++)
     {

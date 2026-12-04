@@ -2080,7 +2080,6 @@ static const struct SpriteFrameImage sPicTable_Ball_PARK[] = {
 #endif
 
 // Gen II/Johto Apricorns
-#ifdef ITEM_FAST_BALL
 static const struct SpriteFrameImage sPicTable_Ball_FAST[] = {
     POKEBALL_PIC_FRAMES(Fast),
 };
@@ -2102,6 +2101,7 @@ static const struct SpriteFrameImage sPicTable_Ball_FRIEND[] = {
 static const struct SpriteFrameImage sPicTable_Ball_MOON[] = {
     POKEBALL_PIC_FRAMES(Moon),
 };
+#ifdef ITEM_SPORT_BALL
 static const struct SpriteFrameImage sPicTable_Ball_SPORT[] = {
     POKEBALL_PIC_FRAMES(Sport),
 };

@@ -723,6 +723,14 @@ const u8 gText_LemonadeAndPrice[] = _("LEMONADE{CLEAR_TO 72}¥350");
 const u8 gText_1HoneyAndPrice[] = _("1 HONEY{CLEAR_TO 72}¥100");
 const u8 gText_5HoneyAndPrice[] = _("5 HONEY{CLEAR_TO 72}¥500");
 const u8 gText_10HoneyAndPrice[] = _("10 HONEY{CLEAR_TO 72}¥1,000");
+// Kurt's balls: the berry he makes one from, and what it is for
+const u8 gText_KurtLoveBall[] = _("LOVE{CLEAR_TO 44}PECHA{CLEAR_TO 90}OTHER GENDER");
+const u8 gText_KurtLureBall[] = _("LURE{CLEAR_TO 44}RAWST{CLEAR_TO 90}FISHING");
+const u8 gText_KurtFriendBall[] = _("FRIEND{CLEAR_TO 44}CHERI{CLEAR_TO 90}FRIENDSHIP");
+const u8 gText_KurtHeavyBall[] = _("HEAVY{CLEAR_TO 44}ORAN{CLEAR_TO 90}WEIGHT");
+const u8 gText_KurtMoonBall[] = _("MOON{CLEAR_TO 44}CHESTO{CLEAR_TO 90}MOON STONE");
+const u8 gText_KurtFastBall[] = _("FAST{CLEAR_TO 44}ASPEAR{CLEAR_TO 90}SPEED");
+const u8 gText_KurtLevelBall[] = _("LEVEL{CLEAR_TO 44}PERSIM{CLEAR_TO 90}LOW LEVEL");
 const u8 gText_HowToRide[] = _("HOW TO RIDE");
 const u8 gText_HowToTurn[] = _("HOW TO TURN");
 const u8 gText_SandySlopes[] = _("SANDY SLOPES");

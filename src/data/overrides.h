@@ -5,6 +5,15 @@
 //   place it was caught, like the egg it could have come from. Pokemon in the Undiscovered or Ditto
 //   egg group can't come from an egg, so they get normal "met at" data instead (met level = their
 //   level), unless they are listed in sCaughtAsHatchedSpecies. Legendary battles always get "met at".
+//   Either kind starts out with 200 friendship if it was caught in a Friend Ball.
+//
+//   A hatched Pokemon is only legal in a Poke Ball, so one with "hatched at" met data has a Poke
+//   Ball in its Gen 3 ball field (what other games see), and the ball it was caught in is kept
+//   apart, in bits the vanilla games don't use: it is shown in that ball here, and is in a Poke
+//   Ball once traded. The same goes for any Pokemon caught in a Johto ball, which other games
+//   don't have. A "met at" Pokemon caught in another ball has it in the Gen 3 field as usual.
+//   See SetBoxMonShownBall in src/pokemon.c; the ball swapper stores balls the same way, and so
+//   does the Day Care for the ball an egg inherits from a parent (GetInheritedBall in src/daycare.c).
 //
 // Met data overrides (sMetDataOverrides)
 //   A "met at" Pokemon caught where it isn't legally found gets its met data moved to a map where
@@ -26,7 +35,8 @@
 //                   it is an outsider (boosted EXP, obeys by badges, can't be renamed). With
 //                   .ifNameTooLong only when the player's name is too long for .language (more
 //                   than 5 letters for Japanese). Its secret ID is 0.
-//     .ball         ITEM_* ball it is in, whatever it was caught with
+//     .ball         ITEM_* ball other games see it in, whatever it was caught with (it is still
+//                   shown in the ball it was caught with here)
 //     .flags        OVERRIDE_NATIONAL_RIBBON (purified Shadow Pokemon have it),
 //                   OVERRIDE_MALE_TRAINER (Colosseum's player is male)
 //     .moves        its four moves
@@ -89,7 +99,7 @@
 //                                        on Route 25 at Lv40 (data/maps/Route25/scripts.inc).
 //     Celebi                             the Celebi from Ageto of the Japanese Colosseum bonus
 //                                        disc: met Lv10 (it is Lv40 here), Japanese, in a Poke
-//                                        Ball, trainer Ageto (so it is an outsider)
+//                                        Ball for other games, trainer Ageto (so it is an outsider)
 //   PKHeX only accepts a Ruby/Sapphire or Colosseum Pokemon if its trainer's ID and secret ID are
 //   a pair that game's RNG can make, so new games only get IDs both can make (InitPlayerTrainerId
 //   in src/new_game.c). On a save started before that, about half have an ID that isn't, and
