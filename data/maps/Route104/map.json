@@ -615,7 +615,7 @@
       "movement_range_y": 0,
       "trainer_type": "TRAINER_TYPE_NONE",
       "trainer_sight_or_berry_tree_id": "0",
-      "script": "HerbShop_EventScript_EscortOwner",
+      "script": "PetalburgCity_HerbShop_EventScript_EscortOwner",
       "flag": "FLAG_HIDE_HERB_SHOP_ESCORT"
     },
     {

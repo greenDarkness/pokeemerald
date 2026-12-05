@@ -4,6 +4,7 @@ Route113_MapScripts::
 
 Route113_OnTransition:
 	clearflag FLAG_FORCE_MIRAGE_TOWER_VISIBLE
+	special HerbShop_UpdateEscortNpc
 	call Route113_EventScript_CheckSetAshWeather
 	end
 

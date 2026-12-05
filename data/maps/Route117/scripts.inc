@@ -4,6 +4,7 @@ Route117_MapScripts::
 
 Route117_OnTransition:
 	clearflag FLAG_DAYCAREMAN_EMOTE
+	special HerbShop_UpdateEscortNpc
 	call Route117_EventScript_TryMoveDayCareMan
 	end
 
