@@ -1,6 +1,6 @@
-// Missions of the Petalburg Herb Shop's owner. The missions and how to add one are in
-// src/data/herb_shop.h; her scripts are in data/maps/PetalburgCity_HerbShop/scripts.inc (the
-// shop) and data/scripts/herb_shop.inc (the escort to a Hidden Grotto).
+// Missions of the herb shop owners (Petalburg, Lavaridge). The missions and how to add one are
+// in src/data/herb_shop.h; the scripts are in data/scripts/herb_shop.inc (shared by the shops)
+// and each shop's own scripts.inc.
 #include "global.h"
 #include "herb_shop.h"
 #include "data.h"
@@ -13,7 +13,6 @@
 #include "item.h"
 #include "overworld.h"
 #include "pokemon.h"
-#include "random.h"
 #include "region_map.h"
 #include "script_movement.h"
 #include "string_util.h"
@@ -23,6 +22,8 @@
 #include "constants/items.h"
 #include "constants/maps.h"
 #include "constants/species.h"
+
+#define INGREDIENTS_PER_RECIPE  3
 
 enum {
     HERB_UNLOCK_START,
@@ -39,7 +40,6 @@ struct HerbShopEscort
     const char *path;
     const char *altPath;
     u16 item;
-    u8 unlock;
     const u8 *where;
 };
 
@@ -49,7 +49,6 @@ struct HerbShopCatch
     u16 flag;
     u16 hideFlag;
     u8 localId;
-    u8 unlock;
     const u8 *hint;
 };
 
@@ -59,41 +58,47 @@ struct HerbShopIngredient
     u8 ip;
 };
 
+struct HerbShopMission
+{
+    u8 kind;
+    u8 unlock;
+    const struct HerbShopEscort *escort;
+    const struct HerbShopCatch *catch;
+    u16 ingredients[INGREDIENTS_PER_RECIPE];
+};
+
+struct HerbShop
+{
+    u8 id;
+    u8 mapGroup;
+    u8 mapNum;
+    u8 ownerLocalId;
+    u16 ownerGfx;
+    u16 stateVar;
+    u16 activeFlag;
+    u16 dailyFlag;
+    u16 openFlag;
+    const struct HerbShopMission *missions;
+    u8 missionCount;
+};
+
 #include "data/herb_shop.h"
 
-// VAR_HERB_SHOP_MISSION: bits 0-1 are what the mission is about (HERB_MISSION_*), bits 2-3 how
-// far an escort has come (ESCORT_*), and bits 4-15 which one it is: the index of the escort or
-// the catch, or the indices of a fetch mission's three ingredients (4 bits each).
-// The mission is to be done while FLAG_HERB_SHOP_MISSION_ACTIVE is set. The var keeps it after
-// that, so the next mission can be a different one.
-#define MISSION_KIND_MASK       0x0003
-#define MISSION_PHASE_SHIFT     2
-#define MISSION_PHASE_MASK      0x000C
-#define MISSION_ID_SHIFT        4
-#define INGREDIENT_BITS         4
-#define INGREDIENTS_PER_RECIPE  3
-
-#define MISSION(kind, id)       ((kind) | ((id) << MISSION_ID_SHIFT))
-#define MISSION_KIND(mission)   ((mission) & MISSION_KIND_MASK)
-#define MISSION_PHASE(mission)  (((mission) & MISSION_PHASE_MASK) >> MISSION_PHASE_SHIFT)
-#define MISSION_ID(mission)     ((mission) >> MISSION_ID_SHIFT)
+// A shop's .stateVar: bits 0-7 are how many missions of its schedule are done, which makes the
+// next one the mission to give, and bits 8-9 how far an escort has come (ESCORT_*).
+// That mission is to be done while the shop's .activeFlag is set. .dailyFlag is set for the
+// rest of the day the owner gave it.
+#define STATE_PROGRESS_MASK  0x00FF
+#define STATE_PHASE_SHIFT    8
+#define STATE_PHASE_MASK     0x0300
 
 enum {
-    ESCORT_WAITING,   // she stands on the route
-    ESCORT_LEADING,   // from the walk to the grotto until she has found the item inside
+    ESCORT_WAITING,   // the owner stands on the route
+    ESCORT_LEADING,   // from the walk to the grotto until the owner has found the item inside
     ESCORT_RETURNING, // warping back: the shop's on-frame script rewards the player
 };
 
-#define FIRST_ESCORT 0 // the mission that opens the shop
-
-#define MAX_CANDIDATES (ARRAY_COUNT(sHerbShopEscorts) + ARRAY_COUNT(sHerbShopCatches) + 1)
 #define ESCORT_MAX_STEPS 60
-
-STATIC_ASSERT(ARRAY_COUNT(sHerbShopEscorts) <= (1 << (16 - MISSION_ID_SHIFT)), TooManyHerbShopEscorts);
-STATIC_ASSERT(ARRAY_COUNT(sHerbShopCatches) <= (1 << (16 - MISSION_ID_SHIFT)), TooManyHerbShopCatches);
-STATIC_ASSERT(ARRAY_COUNT(sHerbShopIngredients) <= (1 << INGREDIENT_BITS), TooManyHerbShopIngredients);
-STATIC_ASSERT(ARRAY_COUNT(sHerbShopIngredients) >= INGREDIENTS_PER_RECIPE, TooFewHerbShopIngredients);
-STATIC_ASSERT(MISSION_ID_SHIFT + INGREDIENT_BITS * INGREDIENTS_PER_RECIPE <= 16, HerbShopRecipeDoesntFitInVar);
 
 // Scripted movement is read while the object moves, so it's kept here until the walk is over.
 static EWRAM_DATA u8 sOwnerMovement[ESCORT_MAX_STEPS + 4] = {0};
@@ -132,80 +137,179 @@ static const s8 sDirectionSteps[][2] =
     [DIR_EAST]  = { 1,  0},
 };
 
-static const struct HerbShopEscort *GetEscort(u16 mission)
-{
-    u16 id = MISSION_ID(mission);
+// ---------------------------------------------------------------- a shop's state
 
-    return &sHerbShopEscorts[id < ARRAY_COUNT(sHerbShopEscorts) ? id : FIRST_ESCORT];
+static bool8 IsShopOpen(const struct HerbShop *shop)
+{
+    return shop->openFlag == 0 || FlagGet(shop->openFlag);
 }
 
-static const struct HerbShopCatch *GetCatch(u16 mission)
+static u8 GetEscortPhase(const struct HerbShop *shop)
 {
-    u16 id = MISSION_ID(mission);
-
-    return &sHerbShopCatches[id < ARRAY_COUNT(sHerbShopCatches) ? id : 0];
+    return (VarGet(shop->stateVar) & STATE_PHASE_MASK) >> STATE_PHASE_SHIFT;
 }
 
-static const struct HerbShopIngredient *GetIngredient(u16 mission, u8 n)
+static void SetShopState(const struct HerbShop *shop, u8 progress, u8 phase)
 {
-    u16 id = (MISSION_ID(mission) >> (INGREDIENT_BITS * n)) & ((1 << INGREDIENT_BITS) - 1);
-
-    return &sHerbShopIngredients[id < ARRAY_COUNT(sHerbShopIngredients) ? id : 0];
+    VarSet(shop->stateVar, progress | (phase << STATE_PHASE_SHIFT));
 }
 
-// The mission to be done, or 0. Missions last for the day they were given, except the escort
-// that opens the shop and an escort she has already set off on with the player.
-static u16 GetActiveMission(void)
+// How many missions of the schedule are done.
+static u8 GetProgress(const struct HerbShop *shop)
 {
-    u16 mission = VarGet(VAR_HERB_SHOP_MISSION);
+    u8 progress = VarGet(shop->stateVar) & STATE_PROGRESS_MASK;
 
-    if (!FlagGet(FLAG_HERB_SHOP_MISSION_ACTIVE))
-        return 0;
-    if (FlagGet(FLAG_HERB_SHOP_OPEN) && !FlagGet(FLAG_DAILY_HERB_SHOP_MISSION)
-     && !(MISSION_KIND(mission) == HERB_MISSION_ESCORT && MISSION_PHASE(mission) != ESCORT_WAITING))
+    // On saves from before the schedule: a shop that is open has had its first mission done,
+    // and a Pokemon its owner already has isn't asked for again.
+    if (progress == 0 && shop->openFlag != 0 && FlagGet(shop->openFlag))
+        progress = 1;
+    while (progress < shop->missionCount
+        && shop->missions[progress].kind == HERB_MISSION_CATCH
+        && FlagGet(shop->missions[progress].catch->flag))
+        progress++;
+
+    if (progress > shop->missionCount)
+        progress = shop->missionCount;
+    return progress;
+}
+
+static u8 GetIngredientIP(u16 item)
+{
+    u8 i;
+
+    for (i = 0; i < ARRAY_COUNT(sHerbShopIngredients); i++)
     {
-        FlagClear(FLAG_HERB_SHOP_MISSION_ACTIVE);
-        return 0;
+        if (sHerbShopIngredients[i].item == item)
+            return sHerbShopIngredients[i].ip;
+    }
+    return 0;
+}
+
+static u8 GetMissionIP(const struct HerbShopMission *mission)
+{
+    u8 ip = 0;
+    u8 i;
+
+    switch (mission->kind)
+    {
+    case HERB_MISSION_ESCORT:
+        return HERB_ESCORT_IP;
+    case HERB_MISSION_CATCH:
+        return HERB_CATCH_IP;
+    case HERB_MISSION_FETCH:
+        for (i = 0; i < INGREDIENTS_PER_RECIPE; i++)
+            ip += GetIngredientIP(mission->ingredients[i]);
+        break;
+    }
+    return ip;
+}
+
+// The max IP the shop's missions have been worth so far.
+static u8 GetIPGiven(const struct HerbShop *shop)
+{
+    u8 progress = GetProgress(shop);
+    u16 ip = 0;
+    u8 i;
+
+    for (i = 0; i < progress; i++)
+        ip += GetMissionIP(&shop->missions[i]);
+    return min(ip, HERB_SHOP_MAX_IP);
+}
+
+// The mission the owner gives next, or NULL once the player has done them all.
+static const struct HerbShopMission *GetNextMission(const struct HerbShop *shop)
+{
+    u8 progress = GetProgress(shop);
+
+    if (progress >= shop->missionCount || GetIPGiven(shop) >= HERB_SHOP_MAX_IP)
+        return NULL;
+    return &shop->missions[progress];
+}
+
+// The mission to be done, or NULL. Missions last for the day they were given, except the one
+// that opens the shop and an escort the owner has already set off on with the player.
+static const struct HerbShopMission *GetActiveMission(const struct HerbShop *shop)
+{
+    const struct HerbShopMission *mission = GetNextMission(shop);
+
+    if (!FlagGet(shop->activeFlag))
+        return NULL;
+    if (mission == NULL
+     || (IsShopOpen(shop) && !FlagGet(shop->dailyFlag)
+      && !(mission->kind == HERB_MISSION_ESCORT && GetEscortPhase(shop) != ESCORT_WAITING)))
+    {
+        FlagClear(shop->activeFlag);
+        return NULL;
     }
     return mission;
 }
 
-static void SetEscortPhase(u8 phase)
+// The escort the owner is waiting on a route for, or NULL. Called while loading a map other
+// than the grotto room, where an escort can't be under way: one that is never reached the grotto.
+static const struct HerbShopEscort *GetWaitingEscort(const struct HerbShop *shop)
 {
-    u16 mission = VarGet(VAR_HERB_SHOP_MISSION);
+    const struct HerbShopMission *mission = GetActiveMission(shop);
 
-    VarSet(VAR_HERB_SHOP_MISSION, (mission & ~MISSION_PHASE_MASK) | (phase << MISSION_PHASE_SHIFT));
-}
-
-// The escort she is waiting on a route for, or NULL. Called while loading a map other than the
-// grotto room, where an escort can't be under way: one that is never reached the grotto.
-static const struct HerbShopEscort *GetWaitingEscort(void)
-{
-    u16 mission = GetActiveMission();
-
-    if (MISSION_KIND(mission) != HERB_MISSION_ESCORT)
+    if (mission == NULL || mission->kind != HERB_MISSION_ESCORT)
         return NULL;
-    if (MISSION_PHASE(mission) == ESCORT_LEADING)
+    if (GetEscortPhase(shop) == ESCORT_LEADING)
     {
-        SetEscortPhase(ESCORT_WAITING);
-        mission = GetActiveMission();
-        if (mission == 0)
+        SetShopState(shop, GetProgress(shop), ESCORT_WAITING);
+        mission = GetActiveMission(shop);
+        if (mission == NULL)
             return NULL;
     }
-    if (MISSION_PHASE(mission) != ESCORT_WAITING)
+    if (GetEscortPhase(shop) != ESCORT_WAITING)
         return NULL;
-    return GetEscort(mission);
+    return mission->escort;
 }
 
-// STR_VAR_1 to 3 for the mission's texts. Escort: the route, where on it she waits, the item she
-// finds. Catch: the Pokemon, where to find it. Fetch: the three ingredients.
-static void BufferMission(u16 mission)
+static bool8 IsEscortOnThisMap(const struct HerbShopEscort *escort)
 {
-    switch (MISSION_KIND(mission))
+    return escort->mapGroup == gSaveBlock1Ptr->location.mapGroup && escort->mapNum == gSaveBlock1Ptr->location.mapNum;
+}
+
+// The shop a special is about: the one the player is in, or else the one whose owner the player
+// is escorting (or talking to on the route).
+static const struct HerbShop *GetCurrentShop(void)
+{
+    u8 i;
+
+    for (i = 0; i < ARRAY_COUNT(sHerbShops); i++)
+    {
+        if (sHerbShops[i].mapGroup == gSaveBlock1Ptr->location.mapGroup && sHerbShops[i].mapNum == gSaveBlock1Ptr->location.mapNum)
+            return &sHerbShops[i];
+    }
+    for (i = 0; i < ARRAY_COUNT(sHerbShops); i++)
+    {
+        const struct HerbShopMission *mission = GetActiveMission(&sHerbShops[i]);
+
+        if (mission != NULL && mission->kind == HERB_MISSION_ESCORT
+         && (GetEscortPhase(&sHerbShops[i]) != ESCORT_WAITING || IsEscortOnThisMap(mission->escort)))
+            return &sHerbShops[i];
+    }
+    return &sHerbShops[0];
+}
+
+// The escort of the current shop's mission, or NULL.
+static const struct HerbShopEscort *GetCurrentEscort(void)
+{
+    const struct HerbShopMission *mission = GetNextMission(GetCurrentShop());
+
+    if (mission == NULL || mission->kind != HERB_MISSION_ESCORT)
+        return NULL;
+    return mission->escort;
+}
+
+// STR_VAR_1 to 3 for the mission's texts. Escort: the route, where on it the owner waits, the
+// item they find. Catch: the Pokemon, where to find it. Fetch: the three ingredients.
+static void BufferMission(const struct HerbShopMission *mission)
+{
+    switch (mission->kind)
     {
     case HERB_MISSION_ESCORT:
     {
-        const struct HerbShopEscort *escort = GetEscort(mission);
+        const struct HerbShopEscort *escort = mission->escort;
 
         GetMapName(gStringVar1, Overworld_GetMapHeaderByGroupAndId(escort->mapGroup, escort->mapNum)->regionMapSectionId, 0);
         StringCopy(gStringVar2, escort->where);
@@ -213,17 +317,13 @@ static void BufferMission(u16 mission)
         break;
     }
     case HERB_MISSION_CATCH:
-    {
-        const struct HerbShopCatch *catch = GetCatch(mission);
-
-        StringCopy(gStringVar1, gSpeciesNames[catch->species]);
-        StringCopy(gStringVar2, catch->hint);
+        StringCopy(gStringVar1, gSpeciesNames[mission->catch->species]);
+        StringCopy(gStringVar2, mission->catch->hint);
         break;
-    }
     case HERB_MISSION_FETCH:
-        CopyItemName(GetIngredient(mission, 0)->item, gStringVar1);
-        CopyItemName(GetIngredient(mission, 1)->item, gStringVar2);
-        CopyItemName(GetIngredient(mission, 2)->item, gStringVar3);
+        CopyItemName(mission->ingredients[0], gStringVar1);
+        CopyItemName(mission->ingredients[1], gStringVar2);
+        CopyItemName(mission->ingredients[2], gStringVar3);
         break;
     }
 }
@@ -237,78 +337,10 @@ static u8 GetUnlockLevel(void)
     return HERB_UNLOCK_START;
 }
 
-static u16 RollRecipe(void)
+static void StartMission(const struct HerbShop *shop, const struct HerbShopMission *mission)
 {
-    u8 pool[ARRAY_COUNT(sHerbShopIngredients)];
-    u16 recipe = 0;
-    u8 i, j, picked;
-
-    for (i = 0; i < ARRAY_COUNT(sHerbShopIngredients); i++)
-        pool[i] = i;
-    for (i = 0; i < INGREDIENTS_PER_RECIPE; i++)
-    {
-        j = i + Random() % (ARRAY_COUNT(sHerbShopIngredients) - i);
-        picked = pool[j];
-        pool[j] = pool[i];
-        recipe |= picked << (INGREDIENT_BITS * i);
-    }
-    return recipe;
-}
-
-// Picks from every unlocked mission by weight, leaving out the one she gave last.
-static u16 RollMission(void)
-{
-    u16 missions[MAX_CANDIDATES];
-    u8 weights[MAX_CANDIDATES];
-    u16 last = VarGet(VAR_HERB_SHOP_MISSION) & ~MISSION_PHASE_MASK;
-    u8 level = GetUnlockLevel();
-    u16 total = 0, roll;
-    u8 count = 0, i;
-
-    for (i = 0; i < ARRAY_COUNT(sHerbShopEscorts); i++)
-    {
-        if (sHerbShopEscorts[i].unlock <= level)
-        {
-            missions[count] = MISSION(HERB_MISSION_ESCORT, i);
-            weights[count++] = HERB_ESCORT_WEIGHT;
-        }
-    }
-    for (i = 0; i < ARRAY_COUNT(sHerbShopCatches); i++)
-    {
-        if (sHerbShopCatches[i].unlock <= level && !FlagGet(sHerbShopCatches[i].flag))
-        {
-            missions[count] = MISSION(HERB_MISSION_CATCH, i);
-            weights[count++] = HERB_CATCH_WEIGHT;
-        }
-    }
-    if (HERB_FETCH_UNLOCK <= level)
-    {
-        missions[count] = MISSION(HERB_MISSION_FETCH, 0);
-        weights[count++] = HERB_FETCH_WEIGHT;
-    }
-
-    for (i = 0; i < count; i++)
-    {
-        if (missions[i] == last && count > 1)
-            weights[i] = 0;
-        total += weights[i];
-    }
-    roll = Random() % total;
-    for (i = 0; i < count - 1; i++)
-    {
-        if (roll < weights[i])
-            break;
-        roll -= weights[i];
-    }
-    if (MISSION_KIND(missions[i]) == HERB_MISSION_FETCH)
-        return MISSION(HERB_MISSION_FETCH, RollRecipe());
-    return missions[i];
-}
-
-static void StartMission(u16 mission)
-{
-    VarSet(VAR_HERB_SHOP_MISSION, mission);
-    FlagSet(FLAG_HERB_SHOP_MISSION_ACTIVE);
+    SetShopState(shop, GetProgress(shop), ESCORT_WAITING);
+    FlagSet(shop->activeFlag);
     BufferMission(mission);
 }
 
@@ -317,19 +349,20 @@ static void StartMission(u16 mission)
 // On-transition: hides the shop's objects with its temp flags.
 void HerbShop_SetupShop(void)
 {
-    u16 mission;
+    const struct HerbShop *shop = GetCurrentShop();
+    const struct HerbShopMission *mission;
     u8 i;
 
-    GetWaitingEscort();
-    mission = GetActiveMission();
-    if (!FlagGet(FLAG_HERB_SHOP_OPEN))
+    GetWaitingEscort(shop);
+    mission = GetActiveMission(shop);
+    if (!IsShopOpen(shop))
         FlagSet(FLAG_HIDE_HERB_SHOP_STAFF);
-    if (MISSION_KIND(mission) == HERB_MISSION_ESCORT)
+    if (mission != NULL && mission->kind == HERB_MISSION_ESCORT)
     {
-        if (MISSION_PHASE(mission) == ESCORT_RETURNING)
+        if (GetEscortPhase(shop) == ESCORT_RETURNING)
         {
-            // The player arrives on her left (see HerbShop_EventScript_EscortInGrotto)
-            SetObjEventTemplateMovementType(LOCALID_HERB_SHOP_OWNER, MOVEMENT_TYPE_FACE_LEFT);
+            // The player arrives on the owner's left (see the shop's EscortInGrotto script)
+            SetObjEventTemplateMovementType(shop->ownerLocalId, MOVEMENT_TYPE_FACE_LEFT);
             VarSet(VAR_HERB_SHOP_ESCORT_RETURNED, 1);
         }
         else
@@ -337,56 +370,83 @@ void HerbShop_SetupShop(void)
             FlagSet(FLAG_HIDE_HERB_SHOP_OWNER);
         }
     }
-    for (i = 0; i < ARRAY_COUNT(sHerbShopCatches); i++)
+    for (i = 0; i < shop->missionCount; i++)
     {
-        if (!FlagGet(sHerbShopCatches[i].flag))
-            FlagSet(sHerbShopCatches[i].hideFlag);
+        if (shop->missions[i].kind == HERB_MISSION_CATCH && !FlagGet(shop->missions[i].catch->flag))
+            FlagSet(shop->missions[i].catch->hideFlag);
     }
 }
 
 // VAR_RESULT = HERB_MISSION_* of the mission to be done, with its texts in STR_VAR_1 to 3.
 u16 HerbShop_GetMission(void)
 {
-    u16 mission = GetActiveMission();
+    const struct HerbShopMission *mission = GetActiveMission(GetCurrentShop());
 
+    if (mission == NULL)
+        return HERB_MISSION_NONE;
     BufferMission(mission);
-    return MISSION_KIND(mission);
+    return mission->kind;
+}
+
+// VAR_RESULT = HERB_WORK_*: whether the owner has a mission to give.
+u16 HerbShop_GetWork(void)
+{
+    const struct HerbShop *shop = GetCurrentShop();
+    const struct HerbShopMission *mission = GetNextMission(shop);
+
+    if (mission == NULL)
+        return HERB_WORK_DONE;
+    if (mission->unlock > GetUnlockLevel())
+        return HERB_WORK_NOT_YET;
+    if (FlagGet(shop->dailyFlag))
+        return HERB_WORK_TOMORROW;
+    return HERB_WORK_READY;
 }
 
 // Today's mission, returned like HerbShop_GetMission.
 u16 HerbShop_GiveMission(void)
 {
-    u16 mission = RollMission();
+    const struct HerbShop *shop = GetCurrentShop();
+    const struct HerbShopMission *mission = GetNextMission(shop);
 
-    StartMission(mission);
-    FlagSet(FLAG_DAILY_HERB_SHOP_MISSION);
-    return MISSION_KIND(mission);
+    if (mission == NULL)
+        return HERB_MISSION_NONE;
+    StartMission(shop, mission);
+    FlagSet(shop->dailyFlag);
+    return mission->kind;
 }
 
+// The first mission of a shop that is still closed: it has no deadline.
 void HerbShop_StartFirstEscort(void)
 {
-    StartMission(MISSION(HERB_MISSION_ESCORT, FIRST_ESCORT));
+    const struct HerbShop *shop = GetCurrentShop();
+    const struct HerbShopMission *mission = GetNextMission(shop);
+
+    if (mission != NULL)
+        StartMission(shop, mission);
 }
 
-// VAR_RESULT = whether the player has the Pokemon or all the ingredients she asked for.
+// VAR_RESULT = whether the player has the Pokemon or all the ingredients the owner asked for.
 u16 HerbShop_CanCompleteMission(void)
 {
-    u16 mission = GetActiveMission();
+    const struct HerbShopMission *mission = GetActiveMission(GetCurrentShop());
     u8 i;
 
-    switch (MISSION_KIND(mission))
+    if (mission == NULL)
+        return FALSE;
+    switch (mission->kind)
     {
     case HERB_MISSION_CATCH:
         for (i = 0; i < PARTY_SIZE; i++)
         {
-            if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG) == GetCatch(mission)->species)
+            if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG) == mission->catch->species)
                 return TRUE;
         }
         return FALSE;
     case HERB_MISSION_FETCH:
         for (i = 0; i < INGREDIENTS_PER_RECIPE; i++)
         {
-            if (!CheckBagHasItem(GetIngredient(mission, i)->item, 1))
+            if (!CheckBagHasItem(mission->ingredients[i], 1))
                 return FALSE;
         }
         return TRUE;
@@ -394,15 +454,16 @@ u16 HerbShop_CanCompleteMission(void)
     return FALSE;
 }
 
-// Takes the party Pokemon in slot VAR_0x8004 if it's the one she asked for and the player can
-// still battle without it. VAR_RESULT = HERB_GIVE_MON_*.
+// Takes the party Pokemon in slot VAR_0x8004 if it's the one the owner asked for and the player
+// can still battle without it. VAR_RESULT = HERB_GIVE_MON_*.
 u16 HerbShop_GiveChosenMon(void)
 {
+    const struct HerbShopMission *mission = GetNextMission(GetCurrentShop());
     u8 slot = gSpecialVar_0x8004;
     u8 i;
 
-    if (slot >= PARTY_SIZE
-     || GetMonData(&gPlayerParty[slot], MON_DATA_SPECIES_OR_EGG) != GetCatch(VarGet(VAR_HERB_SHOP_MISSION))->species)
+    if (slot >= PARTY_SIZE || mission == NULL || mission->kind != HERB_MISSION_CATCH
+     || GetMonData(&gPlayerParty[slot], MON_DATA_SPECIES_OR_EGG) != mission->catch->species)
         return HERB_GIVE_MON_WRONG;
     for (i = 0; i < PARTY_SIZE; i++)
     {
@@ -421,62 +482,68 @@ u16 HerbShop_GiveChosenMon(void)
 
 void HerbShop_GiveIngredients(void)
 {
-    u16 mission = VarGet(VAR_HERB_SHOP_MISSION);
+    const struct HerbShopMission *mission = GetNextMission(GetCurrentShop());
     u8 i;
 
+    if (mission == NULL || mission->kind != HERB_MISSION_FETCH)
+        return;
     for (i = 0; i < INGREDIENTS_PER_RECIPE; i++)
-        RemoveBagItem(GetIngredient(mission, i)->item, 1);
+        RemoveBagItem(mission->ingredients[i], 1);
 }
 
-// Ends the mission. VAR_RESULT = the IP it is worth. For a catch mission the Pokemon moves into
-// the shop: VAR_0x8004 = its object to add, VAR_0x8005 = its species.
+// Ends the mission. VAR_RESULT = the IP it is worth, no more than the shop still has to give.
+// For a catch mission the Pokemon moves into the shop: VAR_0x8004 = its object to add,
+// VAR_0x8005 = its species.
 u16 HerbShop_CompleteMission(void)
 {
-    u16 mission = VarGet(VAR_HERB_SHOP_MISSION);
-    u16 reward = 0;
-    u8 i;
+    const struct HerbShop *shop = GetCurrentShop();
+    const struct HerbShopMission *mission = GetNextMission(shop);
+    u8 progress = GetProgress(shop);
+    u8 reward;
 
-    switch (MISSION_KIND(mission))
-    {
-    case HERB_MISSION_ESCORT:
-        reward = HERB_ESCORT_IP;
-        break;
-    case HERB_MISSION_CATCH:
-    {
-        const struct HerbShopCatch *catch = GetCatch(mission);
+    FlagClear(shop->activeFlag);
+    if (mission == NULL)
+        return 0;
 
-        FlagSet(catch->flag);
-        FlagClear(catch->hideFlag);
-        gSpecialVar_0x8004 = catch->localId;
-        gSpecialVar_0x8005 = catch->species;
-        reward = HERB_CATCH_IP;
-        break;
+    reward = min(GetMissionIP(mission), HERB_SHOP_MAX_IP - GetIPGiven(shop));
+    if (mission->kind == HERB_MISSION_CATCH)
+    {
+        FlagSet(mission->catch->flag);
+        FlagClear(mission->catch->hideFlag);
+        gSpecialVar_0x8004 = mission->catch->localId;
+        gSpecialVar_0x8005 = mission->catch->species;
     }
-    case HERB_MISSION_FETCH:
-        for (i = 0; i < INGREDIENTS_PER_RECIPE; i++)
-            reward += GetIngredient(mission, i)->ip;
-        break;
-    }
-    VarSet(VAR_HERB_SHOP_MISSION, mission & ~MISSION_PHASE_MASK);
-    FlagClear(FLAG_HERB_SHOP_MISSION_ACTIVE);
+    SetShopState(shop, progress + 1, ESCORT_WAITING);
     return reward;
+}
+
+// VAR_RESULT = whether the shop's clerk gives the player a discount: all its missions are done.
+u16 HerbShop_HasDiscount(void)
+{
+    return GetNextMission(GetCurrentShop()) == NULL;
 }
 
 // ---------------------------------------------------------------- the escort
 
-// Shows her on this map if she is waiting here (FLAG_HIDE_HERB_SHOP_ESCORT), from the map's
-// on-transition script and again when she is talked to. VAR_RESULT = whether she is.
+// Shows the owner on this map if they are waiting here (FLAG_HIDE_HERB_SHOP_ESCORT), from the
+// map's on-transition script and again when they are talked to. VAR_RESULT = whether they are.
 u16 HerbShop_UpdateEscortNpc(void)
 {
-    const struct HerbShopEscort *escort = GetWaitingEscort();
+    bool8 waiting = FALSE;
+    u8 i;
 
-    if (escort != NULL && escort->mapGroup == gSaveBlock1Ptr->location.mapGroup && escort->mapNum == gSaveBlock1Ptr->location.mapNum)
+    for (i = 0; i < ARRAY_COUNT(sHerbShops); i++)
     {
-        FlagClear(FLAG_HIDE_HERB_SHOP_ESCORT);
-        return TRUE;
+        const struct HerbShopEscort *escort = GetWaitingEscort(&sHerbShops[i]);
+
+        if (escort != NULL && IsEscortOnThisMap(escort))
+            waiting = TRUE;
     }
-    FlagSet(FLAG_HIDE_HERB_SHOP_ESCORT);
-    return FALSE;
+    if (waiting)
+        FlagClear(FLAG_HIDE_HERB_SHOP_ESCORT);
+    else
+        FlagSet(FLAG_HIDE_HERB_SHOP_ESCORT);
+    return waiting;
 }
 
 static u8 StepDirection(char step)
@@ -499,14 +566,56 @@ static u8 GetPathLength(const char *path)
     return length;
 }
 
+// The way the owner takes to the grotto: .altPath if the player stands on the first tile of .path.
+static const char *ChooseEscortPath(const struct HerbShopEscort *escort)
+{
+    s16 playerX, playerY;
+    u8 dir = StepDirection(escort->path[0]);
+
+    PlayerGetDestCoords(&playerX, &playerY);
+    if (playerX - MAP_OFFSET == escort->x + sDirectionSteps[dir][0] && playerY - MAP_OFFSET == escort->y + sDirectionSteps[dir][1])
+        return escort->altPath;
+    return escort->path;
+}
+
+// VAR_RESULT = whether none of the map's objects stands on the owner's way to the grotto, like
+// an item the player hasn't picked up. (The paths lead around everyone who is always there.)
+u16 HerbShop_IsEscortPathClear(void)
+{
+    const struct HerbShopEscort *escort = GetCurrentEscort();
+    const struct ObjectEventTemplate *templates = gSaveBlock1Ptr->objectEventTemplates;
+    const char *path;
+    s16 x, y;
+    u8 length, dir, i, j;
+
+    if (escort == NULL)
+        return TRUE;
+    path = ChooseEscortPath(escort);
+    length = GetPathLength(path);
+    x = escort->x;
+    y = escort->y;
+    for (i = 0; i + 1 < length; i++)
+    {
+        dir = StepDirection(path[i]);
+        x += sDirectionSteps[dir][0];
+        y += sDirectionSteps[dir][1];
+        for (j = 0; j < gMapHeader.events->objectEventCount; j++)
+        {
+            if (templates[j].x == x && templates[j].y == y && (templates[j].flagId == 0 || !FlagGet(templates[j].flagId)))
+                return FALSE;
+        }
+    }
+    return TRUE;
+}
+
 static void MoveObject(u8 localId, const u8 *movement)
 {
     ScriptMovement_StartObjectMovementScript(localId, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup, movement);
 }
 
-// She walks her path up to the grotto. The player steps onto the tile she stood on and stays one
-// step behind her, like a follower Pokemon, and ends up facing her.
-static void StartEscortWalk(const struct HerbShopEscort *escort)
+// The owner walks their path up to the grotto. The player steps onto the tile the owner stood
+// on and stays one step behind them, like a follower Pokemon, and ends up facing them.
+static void StartEscortWalk(const struct HerbShop *shop, const struct HerbShopEscort *escort)
 {
     s16 playerX, playerY;
     u8 dir, length, i;
@@ -517,10 +626,7 @@ static void StartEscortWalk(const struct HerbShopEscort *escort)
     playerX -= MAP_OFFSET;
     playerY -= MAP_OFFSET;
 
-    sEscortPath = escort->path;
-    dir = StepDirection(sEscortPath[0]);
-    if (playerX == escort->x + sDirectionSteps[dir][0] && playerY == escort->y + sDirectionSteps[dir][1])
-        sEscortPath = escort->altPath;
+    sEscortPath = ChooseEscortPath(escort);
     length = GetPathLength(sEscortPath);
     if (length < 2)
         return;
@@ -548,19 +654,22 @@ static void StartEscortWalk(const struct HerbShopEscort *escort)
 
     MoveObject(gSpecialVar_LastTalked, sOwnerMovement);
     MoveObject(LOCALID_PLAYER, sPlayerMovement);
-    SetEscortPhase(ESCORT_LEADING);
+    SetShopState(shop, GetProgress(shop), ESCORT_LEADING);
 }
 
-// VAR_0x8004 = HERB_ESCORT_MOVE_*. Starts the movement of her (VAR_LAST_TALKED) or the player
-// for the script to wait on: the directions depend on the route and on where the player stood.
+// VAR_0x8004 = HERB_ESCORT_MOVE_*. Starts the movement of the owner (VAR_LAST_TALKED) or the
+// player for the script to wait on: the directions depend on the route and on where the player stood.
 void HerbShop_EscortMove(void)
 {
-    const struct HerbShopEscort *escort = GetEscort(VarGet(VAR_HERB_SHOP_MISSION));
+    const struct HerbShop *shop = GetCurrentShop();
+    const struct HerbShopEscort *escort = GetCurrentEscort();
     u8 length, intoGrotto, lastStep;
 
+    if (escort == NULL)
+        return;
     if (gSpecialVar_0x8004 == HERB_ESCORT_MOVE_WALK)
     {
-        StartEscortWalk(escort);
+        StartEscortWalk(shop, escort);
         return;
     }
 
@@ -593,21 +702,31 @@ void HerbShop_EscortMove(void)
     }
 }
 
-// The grotto room's on-transition, after SetupHiddenGrottoRoom: if she led the player here, she
-// is in the room with the item she came for, and the room's on-frame script takes over.
+// The grotto room's on-transition, after SetupHiddenGrottoRoom: if an owner led the player here,
+// they are in the room with the item they came for, and the room's on-frame script takes over.
 void HerbShop_SetupGrottoEscort(void)
 {
-    u16 mission = GetActiveMission();
+    u8 i;
 
-    if (MISSION_KIND(mission) != HERB_MISSION_ESCORT || MISSION_PHASE(mission) != ESCORT_LEADING)
+    for (i = 0; i < ARRAY_COUNT(sHerbShops); i++)
+    {
+        const struct HerbShop *shop = &sHerbShops[i];
+        const struct HerbShopMission *mission = GetActiveMission(shop);
+
+        if (mission == NULL || mission->kind != HERB_MISSION_ESCORT || GetEscortPhase(shop) != ESCORT_LEADING)
+            continue;
+        ShowItemInHiddenGrottoRoom(mission->escort->item);
+        VarSet(VAR_OBJ_GFX_ID_1, shop->ownerGfx);
+        FlagClear(FLAG_HIDE_GROTTO_HERB_SHOP_OWNER);
+        VarSet(VAR_GROTTO_HERB_SHOP_ESCORT, shop->id);
         return;
-    ShowItemInHiddenGrottoRoom(GetEscort(mission)->item);
-    FlagClear(FLAG_HIDE_GROTTO_HERB_SHOP_OWNER);
-    VarSet(VAR_GROTTO_HERB_SHOP_ESCORT, 1);
+    }
 }
 
-// She has her item: next is the warp to the shop (HerbShop_SetupShop).
+// The owner has their item: next is the warp to the shop (HerbShop_SetupShop).
 void HerbShop_FinishGrottoEscort(void)
 {
-    SetEscortPhase(ESCORT_RETURNING);
+    const struct HerbShop *shop = GetCurrentShop();
+
+    SetShopState(shop, GetProgress(shop), ESCORT_RETURNING);
 }

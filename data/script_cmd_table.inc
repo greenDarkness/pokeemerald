@@ -245,6 +245,7 @@ gScriptCmdTable::
 	script_cmd_table_entry SCR_OP_CALLFUNC                      ScrCmd_callfunc                       @ 0xe3
 	script_cmd_table_entry SCR_OP_POKEMARTMARKUP                ScrCmd_pokemartmarkup                 @ 0xe4
 	script_cmd_table_entry SCR_OP_CHECKPARTYSPECIES             ScrCmd_checkpartyspecies              @ 0xe5
+	script_cmd_table_entry SCR_OP_POKEMARTDISCOUNT              ScrCmd_pokemartdiscount               @ 0xe6
 
 	.if ALLOCATE_SCRIPT_CMD_TABLE
 gScriptCmdTableEnd::

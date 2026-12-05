@@ -44,6 +44,8 @@
 #define TAG_ITEM_ICON_BASE 9110 // immune to time blending
 #define SHOP_PRICE_MARKUP_NUMERATOR 3   // 3/2 = 1.5x
 #define SHOP_PRICE_MARKUP_DENOMINATOR 2
+#define SHOP_PRICE_DISCOUNT_NUMERATOR 4 // 4/5 = 20% off
+#define SHOP_PRICE_DISCOUNT_DENOMINATOR 5
 
 #define MAX_ITEMS_SHOWN 8
 #define SHOP_MENU_PALETTE_ID 12
@@ -114,6 +116,7 @@ static EWRAM_DATA struct ListMenuItem *sListMenuItems = NULL;
 static EWRAM_DATA u8 (*sItemNames)[ITEM_NAME_LENGTH + 2] = {0};
 static EWRAM_DATA u8 sPurchaseHistoryId = 0;
 static EWRAM_DATA bool8 sApplyPriceMarkup = FALSE;
+static EWRAM_DATA bool8 sApplyPriceDiscount = FALSE;
 EWRAM_DATA struct ItemSlot gMartPurchaseHistory[SMARTSHOPPER_NUM_ITEMS] = {0};
 
 static inline u32 GetShopItemPriceWithMarkup(u16 itemId)
@@ -121,6 +124,8 @@ static inline u32 GetShopItemPriceWithMarkup(u16 itemId)
     u32 price = GetItemPrice(itemId) >> IsPokeNewsActive(POKENEWS_SLATEPORT);
     if (sApplyPriceMarkup)
         price = (price * SHOP_PRICE_MARKUP_NUMERATOR) / SHOP_PRICE_MARKUP_DENOMINATOR;
+    if (sApplyPriceDiscount)
+        price = (price * SHOP_PRICE_DISCOUNT_NUMERATOR) / SHOP_PRICE_DISCOUNT_DENOMINATOR;
     return price;
 }
 
@@ -456,6 +461,7 @@ static void Task_HandleShopMenuQuit(u8 taskId)
     TryPutSmartShopperOnAir();
     UnlockPlayerFieldControls();
     sApplyPriceMarkup = FALSE;
+    sApplyPriceDiscount = FALSE;
     DestroyTask(taskId);
 
     if (sMartInfo.callback)
@@ -1288,6 +1294,7 @@ static void RecordItemPurchase(u8 taskId)
 void CreatePokemartMenu(const u16 *itemsForSale)
 {
     sApplyPriceMarkup = FALSE;
+    sApplyPriceDiscount = FALSE;
     CreateShopMenu(MART_TYPE_NORMAL);
     SetShopItemsForSale(itemsForSale);
     ClearItemPurchases();
@@ -1297,6 +1304,7 @@ void CreatePokemartMenu(const u16 *itemsForSale)
 void CreateDecorationShop1Menu(const u16 *itemsForSale)
 {
     sApplyPriceMarkup = FALSE;
+    sApplyPriceDiscount = FALSE;
     CreateShopMenu(MART_TYPE_DECOR);
     SetShopItemsForSale(itemsForSale);
     SetShopMenuCallback(ScriptContext_Enable);
@@ -1305,6 +1313,7 @@ void CreateDecorationShop1Menu(const u16 *itemsForSale)
 void CreateDecorationShop2Menu(const u16 *itemsForSale)
 {
     sApplyPriceMarkup = FALSE;
+    sApplyPriceDiscount = FALSE;
     CreateShopMenu(MART_TYPE_DECOR2);
     SetShopItemsForSale(itemsForSale);
     SetShopMenuCallback(ScriptContext_Enable);
@@ -1313,6 +1322,17 @@ void CreateDecorationShop2Menu(const u16 *itemsForSale)
 void CreatePokemartMenuWithMarkup(const u16 *itemsForSale)
 {
     sApplyPriceMarkup = TRUE;
+    sApplyPriceDiscount = FALSE;
+    CreateShopMenu(MART_TYPE_NORMAL);
+    SetShopItemsForSale(itemsForSale);
+    ClearItemPurchases();
+    SetShopMenuCallback(ScriptContext_Enable);
+}
+
+void CreatePokemartMenuWithDiscount(const u16 *itemsForSale)
+{
+    sApplyPriceMarkup = FALSE;
+    sApplyPriceDiscount = TRUE;
     CreateShopMenu(MART_TYPE_NORMAL);
     SetShopItemsForSale(itemsForSale);
     ClearItemPurchases();

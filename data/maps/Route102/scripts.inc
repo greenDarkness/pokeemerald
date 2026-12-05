@@ -11,7 +11,7 @@ Route102_OnTransition:
 
 @ Birch wanders the narrow path to the grotto, which Wally takes for his catching tutorial
 @ (PetalburgCity_EventScript_WallyTutorial) and the Petalburg Herb Shop's owner when she is
-@ waiting here for an escort (HerbShop_EventScript_EscortOwner).
+@ waiting here for an escort (PetalburgCity_HerbShop_EventScript_EscortOwner).
 @ ProfBirch_EventScript_UpdateLocation puts him back on the next map load.
 Route102_EventScript_HideBirchForWalkToGrotto::
 	setflag FLAG_HIDE_ROUTE_102_BIRCH

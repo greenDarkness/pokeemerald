@@ -109,7 +109,7 @@
 #define VAR_SEASON_PREV_DAY                              0x4059 // Calendar: previous day of the week cached so UpdateCalendar can detect a week wrap. Was VAR_MAUVILLE_CITY_STATE (Unused Var).
 #define VAR_RUSTBORO_CITY_STATE                          0x405A
 #define VAR_YEAR                                         0x405B // Calendar: current year, starting at 1 (0 on old saves is read as 1). Was VAR_FORTREE_CITY_STATE (Unused Var).
-#define VAR_HERB_SHOP_MISSION                            0x405C // Petalburg Herb Shop: the current (or last) mission, see src/herb_shop.c. Was VAR_LILYCOVE_CITY_STATE (Unused Var).
+#define VAR_UNUSED_0x405C                                0x405C // Unused Var. Held the Petalburg Herb Shop's mission before its missions got a schedule, so it isn't 0 on older saves. Was VAR_LILYCOVE_CITY_STATE.
 #define VAR_MOSSDEEP_CITY_STATE                          0x405D
 #define VAR_SOOTOPOLIS_CITY_STATE                        0x405E
 #define VAR_RADIO_BIKE_SONG                              0x405F // The radio's BIKE mode: the song the Bike plays in place of its own, 0 if none (src/radio.c). Was VAR_EVER_GRANDE_CITY_STATE (Unused Var).
@@ -242,8 +242,8 @@
 #define VAR_GIFT_UNUSED_1                                0x40DE // Var is written to, but never read
 #define VAR_GIFT_UNUSED_2                                0x40DF // Var is written to, but never read
 #define VAR_GIFT_UNUSED_3                                0x40E0 // Var is written to, but never read
-#define VAR_GIFT_UNUSED_4                                0x40E1 // Var is written to, but never read
-#define VAR_GIFT_UNUSED_5                                0x40E2 // Var is written to, but never read
+#define VAR_LAVARIDGE_HERB_SHOP_STATE                    0x40E1 // Lavaridge Herb Shop: how many of the owner's missions are done, and how far an escort has come (src/herb_shop.c). Was VAR_GIFT_UNUSED_4
+#define VAR_PETALBURG_HERB_SHOP_STATE                    0x40E2 // Petalburg Herb Shop: the same. Was VAR_GIFT_UNUSED_5
 #define VAR_BIRCH_SAFARI_TRIP_STATE                      0x40E3 // Birch's trip to the Safari Zone for a starter (BIRCH_SAFARI_TRIP_*, see src/safari_zone.c). Was VAR_GIFT_UNUSED_6
 #define VAR_CATCHER_BOY_ROUTE                            0x40E4 // The route the Catcher Boy is on this week (a MAP_ constant, see src/catcher_boy.c); 0 is his first one. Was VAR_GIFT_UNUSED_7
 #define VAR_SSAQUA_STATE                                 0x40E5

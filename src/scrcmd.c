@@ -2051,6 +2051,15 @@ bool8 ScrCmd_pokemartmarkup(struct ScriptContext *ctx)
     return TRUE;
 }
 
+bool8 ScrCmd_pokemartdiscount(struct ScriptContext *ctx)
+{
+    const void *ptr = (void *)ScriptReadWord(ctx);
+
+    CreatePokemartMenuWithDiscount(ptr);
+    ScriptContext_Stop();
+    return TRUE;
+}
+
 bool8 ScrCmd_playslotmachine(struct ScriptContext *ctx)
 {
     u8 machineId = VarGet(ScriptReadHalfword(ctx));

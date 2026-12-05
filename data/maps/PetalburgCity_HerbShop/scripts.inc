@@ -4,9 +4,12 @@ PetalburgCity_HerbShop_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, PetalburgCity_HerbShop_OnFrame
 	.byte 0
 
-@ The owner's missions are in src/data/herb_shop.h (logic in src/herb_shop.c). The shop stays
-@ closed, with only her in it, until the player has escorted her to the Hidden Grotto on
-@ Route 101 (FLAG_HERB_SHOP_OPEN). After that she gives one mission a day.
+@ The owner's missions are in src/data/herb_shop.h (logic in src/herb_shop.c). The scripts she
+@ shares with the Lavaridge Herb Shop's owner are made by herb_shop_scripts in
+@ data/scripts/herb_shop.inc: the ones here that aren't in this file.
+@ The shop stays closed, with only her in it, until the player has escorted her to the Hidden
+@ Grotto on Route 101 (FLAG_HERB_SHOP_OPEN). After that she gives one mission a day until the
+@ player has done them all, and then the clerk gives them a discount.
 @ HerbShop_SetupShop hides the objects with temp flags (FLAG_HIDE_HERB_SHOP_*): the clerk and
 @ customers while the shop is closed, her while she waits on a route for an escort, and the
 @ Shroomish and Paras until the player has brought them.
@@ -26,16 +29,11 @@ PetalburgCity_HerbShop_OnFrame:
 	map_script_2 VAR_HERB_SHOP_ESCORT_RETURNED, 1, PetalburgCity_HerbShop_EventScript_ReturnFromEscort
 	.2byte 0
 
-@ Back from the grotto (HerbShop_EventScript_EscortInGrotto), the player at (6,5) beside her.
+@ Back from the grotto, the player at (6,5) beside her.
 PetalburgCity_HerbShop_EventScript_ReturnFromEscort::
-	lockall
-	setvar VAR_HERB_SHOP_ESCORT_RETURNED, 0
-	msgbox PetalburgCity_HerbShop_Text_BackSafeAndSound, MSGBOX_DEFAULT
-	specialvar VAR_0x8000, HerbShop_CompleteMission
-	call PetalburgCity_HerbShop_EventScript_Reward
+	call PetalburgCity_HerbShop_EventScript_FinishEscort
 	goto_if_unset FLAG_HERB_SHOP_OPEN, PetalburgCity_HerbShop_EventScript_OpenShop
-	msgbox PetalburgCity_HerbShop_Text_ComeBackTomorrow, MSGBOX_DEFAULT
-	releaseall
+	goto PetalburgCity_HerbShop_EventScript_AfterEscort
 	end
 
 PetalburgCity_HerbShop_EventScript_OpenShop::
@@ -53,44 +51,11 @@ PetalburgCity_HerbShop_EventScript_OpenShop::
 	releaseall
 	end
 
-@ VAR_0x8000 = the mission's IP. With max IP as high as it gets she gives a herb instead.
-PetalburgCity_HerbShop_EventScript_Reward::
-	setvar VAR_0x8004, GAME_STAT_PLAYER_IP_MAX
-	specialvar VAR_RESULT, GetGameStatValue
-	goto_if_ge VAR_RESULT, 100, PetalburgCity_HerbShop_EventScript_RewardHerb
-	call Common_EventScript_GainIP
-	return
-
-PetalburgCity_HerbShop_EventScript_RewardHerb::
-	msgbox PetalburgCity_HerbShop_Text_NothingLeftToTeach, MSGBOX_DEFAULT
-	giveitem ITEM_REVIVAL_HERB
-	return
-
 PetalburgCity_HerbShop_EventScript_Owner::
 	lock
 	faceplayer
 	goto_if_unset FLAG_HERB_SHOP_OPEN, PetalburgCity_HerbShop_EventScript_ShopClosed
-	specialvar VAR_RESULT, HerbShop_GetMission
-	goto_if_eq VAR_RESULT, HERB_MISSION_CATCH, PetalburgCity_HerbShop_EventScript_CheckCatch
-	goto_if_eq VAR_RESULT, HERB_MISSION_FETCH, PetalburgCity_HerbShop_EventScript_CheckFetch
-	goto_if_set FLAG_DAILY_HERB_SHOP_MISSION, PetalburgCity_HerbShop_EventScript_DoneForToday
-	msgbox PetalburgCity_HerbShop_Text_InterestedInMedicine, MSGBOX_YESNO
-	goto_if_eq VAR_RESULT, NO, PetalburgCity_HerbShop_EventScript_NotInterested
-	specialvar VAR_RESULT, HerbShop_GiveMission
-	goto_if_eq VAR_RESULT, HERB_MISSION_CATCH, PetalburgCity_HerbShop_EventScript_GiveCatch
-	goto_if_eq VAR_RESULT, HERB_MISSION_FETCH, PetalburgCity_HerbShop_EventScript_GiveFetch
-	msgbox PetalburgCity_HerbShop_Text_EscortMeToGrotto, MSGBOX_DEFAULT
-	goto PetalburgCity_HerbShop_EventScript_LeaveForEscort
-	end
-
-PetalburgCity_HerbShop_EventScript_NotInterested::
-	msgbox PetalburgCity_HerbShop_Text_IllBeHere, MSGBOX_DEFAULT
-	release
-	end
-
-PetalburgCity_HerbShop_EventScript_DoneForToday::
-	msgbox PetalburgCity_HerbShop_Text_ComeBackTomorrow, MSGBOX_DEFAULT
-	release
+	goto PetalburgCity_HerbShop_EventScript_OwnerWork
 	end
 
 @ Before the shop opens: she asks for an escort to Route 101, again each time until it's a yes.
@@ -115,26 +80,7 @@ PetalburgCity_HerbShop_EventScript_DeclineFirstEscort::
 	release
 	end
 
-@ She walks out of the door from (7,5), around the player if they stand below her.
-PetalburgCity_HerbShop_EventScript_LeaveForEscort::
-	closemessage
-	call_if_eq VAR_FACING, DIR_NORTH, PetalburgCity_HerbShop_EventScript_OwnerLeaveAroundPlayer
-	call_if_ne VAR_FACING, DIR_NORTH, PetalburgCity_HerbShop_EventScript_OwnerLeave
-	playse SE_EXIT
-	removeobject LOCALID_HERB_SHOP_OWNER
-	release
-	end
-
-PetalburgCity_HerbShop_EventScript_OwnerLeave::
-	applymovement LOCALID_HERB_SHOP_OWNER, PetalburgCity_HerbShop_Movement_OwnerLeave
-	waitmovement 0
-	return
-
-PetalburgCity_HerbShop_EventScript_OwnerLeaveAroundPlayer::
-	applymovement LOCALID_HERB_SHOP_OWNER, PetalburgCity_HerbShop_Movement_OwnerLeaveAroundPlayer
-	waitmovement 0
-	return
-
+@ Her way out of the door from (7,5)
 PetalburgCity_HerbShop_Movement_OwnerLeave:
 	walk_down
 	walk_left
@@ -152,94 +98,6 @@ PetalburgCity_HerbShop_Movement_OwnerLeaveAroundPlayer:
 	walk_down
 	set_invisible
 	step_end
-
-PetalburgCity_HerbShop_EventScript_GiveCatch::
-	msgbox PetalburgCity_HerbShop_Text_CatchMeOne, MSGBOX_DEFAULT
-	release
-	end
-
-PetalburgCity_HerbShop_EventScript_GiveFetch::
-	msgbox PetalburgCity_HerbShop_Text_BringMeIngredients, MSGBOX_DEFAULT
-	release
-	end
-
-@ A catch mission: STR_VAR_1 = the Pokemon, STR_VAR_2 = where to find one.
-PetalburgCity_HerbShop_EventScript_CheckCatch::
-	specialvar VAR_RESULT, HerbShop_CanCompleteMission
-	goto_if_eq VAR_RESULT, FALSE, PetalburgCity_HerbShop_EventScript_StillNeedMon
-	msgbox PetalburgCity_HerbShop_Text_MayIHaveIt, MSGBOX_YESNO
-	goto_if_eq VAR_RESULT, NO, PetalburgCity_HerbShop_EventScript_KeepMon
-	special ChoosePartyMon
-	lock
-	faceplayer
-	special HerbShop_GetMission
-	goto_if_eq VAR_0x8004, PARTY_NOTHING_CHOSEN, PetalburgCity_HerbShop_EventScript_KeepMon
-	specialvar VAR_RESULT, HerbShop_GiveChosenMon
-	goto_if_eq VAR_RESULT, HERB_GIVE_MON_WRONG, PetalburgCity_HerbShop_EventScript_WrongMon
-	goto_if_eq VAR_RESULT, HERB_GIVE_MON_LAST, PetalburgCity_HerbShop_EventScript_LastMon
-	callnative UpdateFollowingPokemon
-	msgbox PetalburgCity_HerbShop_Text_IllTakeGoodCareOfIt, MSGBOX_DEFAULT
-	closemessage
-	@ The Pokemon joins the shop: VAR_0x8004 = its object, VAR_0x8005 = its species
-	specialvar VAR_0x8000, HerbShop_CompleteMission
-	fadescreen FADE_TO_BLACK
-	addobject VAR_0x8004
-	fadescreen FADE_FROM_BLACK
-	playmoncry VAR_0x8005, CRY_MODE_NORMAL
-	msgbox PetalburgCity_HerbShop_Text_LooksRightAtHome, MSGBOX_DEFAULT
-	waitmoncry
-	call PetalburgCity_HerbShop_EventScript_Reward
-	goto PetalburgCity_HerbShop_EventScript_DoneForToday
-	end
-
-PetalburgCity_HerbShop_EventScript_StillNeedMon::
-	msgbox PetalburgCity_HerbShop_Text_FoundOneYet, MSGBOX_DEFAULT
-	release
-	end
-
-PetalburgCity_HerbShop_EventScript_KeepMon::
-	msgbox PetalburgCity_HerbShop_Text_LetMeKnow, MSGBOX_DEFAULT
-	release
-	end
-
-PetalburgCity_HerbShop_EventScript_WrongMon::
-	msgbox PetalburgCity_HerbShop_Text_ThatIsntOne, MSGBOX_DEFAULT
-	release
-	end
-
-PetalburgCity_HerbShop_EventScript_LastMon::
-	msgbox PetalburgCity_HerbShop_Text_CouldntTakeYourOnlyMon, MSGBOX_DEFAULT
-	release
-	end
-
-@ A fetch mission: STR_VAR_1 to 3 = the ingredients.
-PetalburgCity_HerbShop_EventScript_CheckFetch::
-	specialvar VAR_RESULT, HerbShop_CanCompleteMission
-	goto_if_eq VAR_RESULT, FALSE, PetalburgCity_HerbShop_EventScript_StillNeedIngredients
-	msgbox PetalburgCity_HerbShop_Text_MayIHaveIngredients, MSGBOX_YESNO
-	goto_if_eq VAR_RESULT, NO, PetalburgCity_HerbShop_EventScript_KeepIngredients
-	special HerbShop_GiveIngredients
-	msgbox PetalburgCity_HerbShop_Text_HandedOverIngredients, MSGBOX_DEFAULT
-	msgbox PetalburgCity_HerbShop_Text_WatchClosely, MSGBOX_DEFAULT
-	closemessage
-	fadescreen FADE_TO_BLACK
-	playse SE_M_HEAL_BELL
-	delay 60
-	fadescreen FADE_FROM_BLACK
-	specialvar VAR_0x8000, HerbShop_CompleteMission
-	call PetalburgCity_HerbShop_EventScript_Reward
-	goto PetalburgCity_HerbShop_EventScript_DoneForToday
-	end
-
-PetalburgCity_HerbShop_EventScript_StillNeedIngredients::
-	msgbox PetalburgCity_HerbShop_Text_StillNeedIngredients, MSGBOX_DEFAULT
-	release
-	end
-
-PetalburgCity_HerbShop_EventScript_KeepIngredients::
-	msgbox PetalburgCity_HerbShop_Text_LetMeKnow, MSGBOX_DEFAULT
-	release
-	end
 
 @ The Pokemon the player caught for her
 PetalburgCity_HerbShop_EventScript_Shroomish::
@@ -262,12 +120,23 @@ PetalburgCity_HerbShop_EventScript_Paras::
 	release
 	end
 
+@ With the owner's missions done everything is 20% off (SHOP_PRICE_DISCOUNT_* in src/shop.c).
 PetalburgCity_HerbShop_EventScript_Clerk::
 	lock
 	faceplayer
+	specialvar VAR_RESULT, HerbShop_HasDiscount
+	goto_if_eq VAR_RESULT, TRUE, PetalburgCity_HerbShop_EventScript_ClerkDiscount
 	message PetalburgCity_HerbShop_Text_WelcomeToHerbShop
 	waitmessage
 	pokemart PetalburgCity_HerbShop_Pokemart
+	msgbox gText_PleaseComeAgain, MSGBOX_DEFAULT
+	release
+	end
+
+PetalburgCity_HerbShop_EventScript_ClerkDiscount::
+	message PetalburgCity_HerbShop_Text_WelcomeDiscount
+	waitmessage
+	pokemartdiscount PetalburgCity_HerbShop_Pokemart
 	msgbox gText_PleaseComeAgain, MSGBOX_DEFAULT
 	release
 	end
@@ -356,6 +225,27 @@ PetalburgCity_HerbShop_Text_ComeBackTomorrow:
 	.string "Come back tomorrow, dear. I'm sure\n"
 	.string "I'll have something else for you.$"
 
+PetalburgCity_HerbShop_Text_NothingForYouYet:
+	.string "You've been such a help, dear!\p"
+	.string "I don't have anything else for you\n"
+	.string "just yet, though.\p"
+	.string "Do come back once you've seen\n"
+	.string "a little more of HOENN.$"
+
+PetalburgCity_HerbShop_Text_AllMissionsDone:
+	.string "And with that, I've taught you\n"
+	.string "everything I know, dear.\p"
+	.string "I don't have any more work for you,\n"
+	.string "but you've done so much for us?\p"
+	.string "From now on, you'll get a discount\n"
+	.string "on everything in the shop!$"
+
+PetalburgCity_HerbShop_Text_NoMoreWork:
+	.string "I don't have any more work for you,\n"
+	.string "dear. You've learned all I know!\p"
+	.string "Your discount is yours to keep,\n"
+	.string "so do shop with us often.$"
+
 PetalburgCity_HerbShop_Text_EscortMeToGrotto:
 	.string "Wonderful! I'm running low on\n"
 	.string "{STR_VAR_3}, you see.\p"
@@ -364,6 +254,37 @@ PetalburgCity_HerbShop_Text_EscortMeToGrotto:
 	.string "an escort.\p"
 	.string "I'll wait for you on {STR_VAR_1},\n"
 	.string "{STR_VAR_2}.$"
+
+PetalburgCity_HerbShop_Text_ThanksForComing:
+	.string "Thank you for coming, dear!\p"
+	.string "The hidden grotto isn't far.\n"
+	.string "Stay close to me, please!$"
+
+PetalburgCity_HerbShop_Text_SomethingInTheWay:
+	.string "Oh dear? Something is lying in\n"
+	.string "our way to the hidden grotto.\p"
+	.string "Could you clear the path first?$"
+
+PetalburgCity_HerbShop_Text_GrottoIsRightHere:
+	.string "Here we are! It's easy to miss\n"
+	.string "if you don't know where to look.$"
+
+PetalburgCity_HerbShop_Text_HaveToGetBack:
+	.string "Oh my, look at the time!\p"
+	.string "I'm sorry, dear. I have to get\n"
+	.string "back to the shop.\p"
+	.string "Perhaps another day!$"
+
+PetalburgCity_HerbShop_Text_LookOverThere:
+	.string "Oh! Look over there!$"
+
+PetalburgCity_HerbShop_Text_ExactlyWhatINeeded:
+	.string "{STR_VAR_3}!\p"
+	.string "These are exactly what I needed!$"
+
+PetalburgCity_HerbShop_Text_LetsHeadBack:
+	.string "Thank you for keeping me safe.\n"
+	.string "Let's head back to the shop!$"
 
 PetalburgCity_HerbShop_Text_CatchMeOne:
 	.string "Wonderful! I've always wanted a\n"
@@ -401,9 +322,6 @@ PetalburgCity_HerbShop_Text_IllTakeGoodCareOfIt:
 	.string "Thank you, dear!\n"
 	.string "I'll take good care of it.$"
 
-PetalburgCity_HerbShop_Text_LooksRightAtHome:
-	.string "{STR_VAR_1} looks right at home!$"
-
 PetalburgCity_HerbShop_Text_BringMeIngredients:
 	.string "Wonderful! I'm mixing a new\n"
 	.string "remedy, but I'm missing a few\l"
@@ -423,10 +341,6 @@ PetalburgCity_HerbShop_Text_MayIHaveIngredients:
 	.string "Oh, you've found everything!\n"
 	.string "May I have the ingredients?$"
 
-PetalburgCity_HerbShop_Text_HandedOverIngredients:
-	.string "{PLAYER} handed over the\n"
-	.string "ingredients.$"
-
 PetalburgCity_HerbShop_Text_WatchClosely:
 	.string "Now watch closely, dear. This is\n"
 	.string "how a remedy is made…$"
@@ -440,6 +354,10 @@ PetalburgCity_HerbShop_Text_Paras:
 PetalburgCity_HerbShop_Text_WelcomeToHerbShop:
 	.string "Welcome to the HERB SHOP, home of\n"
 	.string "effective and inexpensive medicine!$"
+
+PetalburgCity_HerbShop_Text_WelcomeDiscount:
+	.string "Welcome to the HERB SHOP!\n"
+	.string "For you, everything is 20% off!$"
 
 PetalburgCity_HerbShop_Text_RepelIsUseful:
 	.string "Do you use REPEL?\n"

@@ -43,8 +43,8 @@
 #define TEMP_FLAGS_END   FLAG_TEMP_1F
 #define NUM_TEMP_FLAGS   (TEMP_FLAGS_END - TEMP_FLAGS_START + 1)
 
-// Hides the Petalburg Herb Shop owner on a route unless she is waiting there for an escort
-// mission. Set by special HerbShop_UpdateEscortNpc in the route's on-transition script.
+// Hides a herb shop's owner on a route unless they are waiting there for an escort mission.
+// Set by special HerbShop_UpdateEscortNpc in the route's on-transition script.
 #define FLAG_HIDE_HERB_SHOP_ESCORT  FLAG_TEMP_9
 
 // Hides the Catcher Boy on his routes (src/data/catcher_boy.h) but the one he is on this week.
@@ -1969,7 +1969,7 @@
 #define FLAG_DAILY_SECRET_BASE                      (DAILY_FLAGS_START + 0x2)
 #define FLAG_DAILY_MOM_ITEM_GIVEN                   (DAILY_FLAGS_START + 0x3)
 #define FLAG_DAILY_HERB_SHOP_MISSION                (DAILY_FLAGS_START + 0x4)  // The Petalburg Herb Shop owner gave today's mission
-#define FLAG_UNUSED_0x925                           (DAILY_FLAGS_START + 0x5)  // Unused Flag
+#define FLAG_DAILY_LAVARIDGE_HERB_SHOP_MISSION      (DAILY_FLAGS_START + 0x5)  // The Lavaridge Herb Shop owner gave today's mission
 #define FLAG_UNUSED_0x926                           (DAILY_FLAGS_START + 0x6)  // Unused Flag
 #define FLAG_UNUSED_0x927                           (DAILY_FLAGS_START + 0x7)  // Unused Flag
 #define FLAG_UNUSED_0x928                           (DAILY_FLAGS_START + 0x8)  // Unused Flag
@@ -3548,9 +3548,10 @@
 #define FLAG_ITEM_ROUTE42_MODEST_MINT                 (MOD_FLAGS_START + 0x562) //remove
 #define FLAG_NIGHT_POKEMON                            (MOD_FLAGS_START + 0x563) //remove
 #define FLAG_ITEM_NEW_BARK_RARE_CANDY                 (MOD_FLAGS_START + 0x564)
-#define FLAG_MOD_UNUSED_0x565                         (MOD_FLAGS_START + 0x565)
-#define FLAG_MOD_UNUSED_0x566                         (MOD_FLAGS_START + 0x566)
-#define FLAG_MOD_UNUSED_0x567                         (MOD_FLAGS_START + 0x567)
+// Lavaridge Herb Shop missions (src/herb_shop.c)
+#define FLAG_LAVARIDGE_HERB_SHOP_MISSION_ACTIVE       (MOD_FLAGS_START + 0x565) // The owner's next mission is still to be done
+#define FLAG_LAVARIDGE_HERB_SHOP_HAS_NUMEL            (MOD_FLAGS_START + 0x566) // Brought the owner a Numel
+#define FLAG_LAVARIDGE_HERB_SHOP_HAS_SPOINK           (MOD_FLAGS_START + 0x567) // Brought the owner a Spoink
 #define FLAG_MOD_UNUSED_0x568                         (MOD_FLAGS_START + 0x568)
 #define FLAG_MOD_UNUSED_0x569                         (MOD_FLAGS_START + 0x569)
 #define FLAG_MOD_UNUSED_0x56A                         (MOD_FLAGS_START + 0x56A)
@@ -3558,7 +3559,7 @@
 // Petalburg Herb Shop missions (src/herb_shop.c)
 #define FLAG_HERB_SHOP_OPEN                           (MOD_FLAGS_START + 0x56C) // The first escort is done: the shop sells and gives daily missions
 #define FLAG_HERB_SHOP_MET_OWNER                      (MOD_FLAGS_START + 0x56D) // Heard the owner's introduction
-#define FLAG_HERB_SHOP_MISSION_ACTIVE                 (MOD_FLAGS_START + 0x56E) // VAR_HERB_SHOP_MISSION is still to be done
+#define FLAG_HERB_SHOP_MISSION_ACTIVE                 (MOD_FLAGS_START + 0x56E) // The owner's next mission is still to be done
 #define FLAG_HERB_SHOP_HAS_SHROOMISH                  (MOD_FLAGS_START + 0x56F) // Brought the owner a Shroomish
 #define FLAG_HERB_SHOP_HAS_PARAS                      (MOD_FLAGS_START + 0x570) // Brought the owner a Paras
 #define FLAG_ITEM_CELADON_LEFTOVERS                   (MOD_FLAGS_START + 0x571) //remove

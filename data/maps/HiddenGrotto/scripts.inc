@@ -6,7 +6,8 @@ HiddenGrotto_MapScripts::
 
 HiddenGrotto_OnFrame:
 	map_script_2 VAR_PETALBURG_CITY_STATE, 2, PetalburgCity_EventScript_WallyTutorialHiddenGrotto
-	map_script_2 VAR_GROTTO_HERB_SHOP_ESCORT, 1, HerbShop_EventScript_EscortInGrotto
+	map_script_2 VAR_GROTTO_HERB_SHOP_ESCORT, HERB_SHOP_PETALBURG, PetalburgCity_HerbShop_EventScript_EscortInGrotto
+	map_script_2 VAR_GROTTO_HERB_SHOP_ESCORT, HERB_SHOP_LAVARIDGE, LavaridgeTown_HerbShop_EventScript_EscortInGrotto
 	.2byte 0
 
 @ A caught Pokemon is removed before the field fades back in (like the Regis); after
@@ -21,8 +22,8 @@ HiddenGrotto_EventScript_TryRemoveCaughtMon::
 	removeobject VAR_LAST_TALKED
 	return
 
-@ FLAG_TEMP_3 hides Wally and FLAG_HIDE_GROTTO_HERB_SHOP_OWNER the Petalburg Herb Shop's owner,
-@ unless they brought the player here.
+@ FLAG_TEMP_3 hides Wally and FLAG_HIDE_GROTTO_HERB_SHOP_OWNER the owner of a herb shop (the
+@ VAR_OBJ_GFX_ID_1 object, set by HerbShop_SetupGrottoEscort), unless they brought the player here.
 HiddenGrotto_OnTransition:
 	setflag FLAG_TEMP_3
 	setflag FLAG_HIDE_GROTTO_HERB_SHOP_OWNER
