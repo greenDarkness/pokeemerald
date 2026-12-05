@@ -57,6 +57,7 @@ struct TrainerMonNoItemDefaultMoves
     u8 ivs[NUM_STATS]; // Per-stat IVs: HP, ATK, DEF, SP_ATK, SP_DEF, SPEED. If any is nonzero, these replace iv and species IV overrides
     u16 species;
     u8 ability; // 0 = automatic (determined by personality), 1 = ability1, 2 = ability2, 3+ = hidden ability
+    u8 ball; // ITEM_*_BALL it is sent out of; 0 = its trainer's (see src/data/trainer_parties.h)
 };
 
 struct TrainerMonItemDefaultMoves
@@ -69,6 +70,7 @@ struct TrainerMonItemDefaultMoves
     u16 species;
     u16 heldItem;
     u8 ability; // 0 = automatic (determined by personality), 1 = ability1, 2 = ability2, 3+ = hidden ability
+    u8 ball; // ITEM_*_BALL it is sent out of; 0 = its trainer's (see src/data/trainer_parties.h)
 };
 
 struct TrainerMonNoItemCustomMoves
@@ -81,6 +83,7 @@ struct TrainerMonNoItemCustomMoves
     u16 species;
     u16 moves[MAX_MON_MOVES];
     u8 ability; // 0 = automatic (determined by personality), 1 = ability1, 2 = ability2, 3+ = hidden ability
+    u8 ball; // ITEM_*_BALL it is sent out of; 0 = its trainer's (see src/data/trainer_parties.h)
 };
 
 struct TrainerMonItemCustomMoves
@@ -97,12 +100,15 @@ struct TrainerMonItemCustomMoves
     u8 hiddenPowerType; // TYPE_NORMAL (0) = not set; otherwise TYPE_* of the desired Hidden Power.
                         // When set, the engine forces every per-stat IV to 30 or 31 to produce
                         // that Hidden Power type, ignoring `iv` and `ivs`.
+    u8 ball; // ITEM_*_BALL it is sent out of; 0 = its trainer's (see src/data/trainer_parties.h)
 };
 
 // Helper for specifying a nature in static party arrays. Example:
 //   { .iv = 31, .lvl = 50, .species = SPECIES_RAYQUAZA, .nature = NATURE_ADAMANT }
 // EV example (order: HP, ATK, DEF, SP_ATK, SP_DEF, SPEED):
 //   { .iv = 31, .lvl = 50, .species = SPECIES_RAYQUAZA, .evs = {252, 252, 0, 4, 0, 0} }
+// Ball example (any ball; a whole team's ball is set on its trainer, see src/data/trainer_parties.h):
+//   { .iv = 31, .lvl = 50, .species = SPECIES_RAYQUAZA, .ball = ITEM_ULTRA_BALL }
 // Keep `TRAINER_NATURE` for backwards compatibility; it now expands to the raw nature.
 #define TRAINER_NATURE(n) (n)
 
@@ -131,12 +137,22 @@ struct Trainer
     u16 items0[MAX_TRAINER_ITEMS];       // Turn zero items: used only if the trainer spotted the player
     u16 items0_force[MAX_TRAINER_ITEMS]; // Turn zero items: used regardless of how the battle was initiated
     /*0x18*/ bool8 doubleBattle;
+    u8 ball; // ITEM_*_BALL the whole team is sent out of; 0 = its trainer class's (see src/data/trainer_parties.h)
     /*0x1C*/ u32 aiFlags;
     /*0x20*/ u8 partySize;
     /*0x24*/ union TrainerMonPtr party;
 };
 
 #define TRAINER_ENCOUNTER_MUSIC(trainer) ((gTrainers[trainer].encounterMusic_gender & 0x7F))
+
+// The ball of a trainer class's Pokemon (gTrainerClassBalls in src/data/trainer_parties.h)
+struct TrainerClassBall
+{
+    u8 trainerClass;
+    u8 ball; // ITEM_*_BALL
+};
+
+#define TRAINER_CLASS_BALLS_END 0xFF // in .trainerClass: the end of gTrainerClassBalls
 
 struct FollowerMsgInfo {
     const u8 *text;
@@ -194,6 +210,7 @@ extern const union AnimCmd *const *const gMonFrontAnimsPtrTable[];
 extern const struct CompressedSpriteSheet gMonFrontPicTable[];
 
 extern const struct Trainer gTrainers[];
+extern const struct TrainerClassBall gTrainerClassBalls[];
 extern const u8 gTrainerClassNames[][13];
 extern const u8 gSpeciesNames[][POKEMON_NAME_LENGTH + 1];
 extern const u8 gMoveNames[MOVES_COUNT][MOVE_NAME_LENGTH + 1];

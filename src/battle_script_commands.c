@@ -920,7 +920,8 @@ static const u8 sBallCatchBonuses[] =
 };
 
 // What the Moon Ball works on: the Pokemon that evolve with a Moon Stone in HeartGold and
-// SoulSilver, what they evolve from and what they evolve into
+// SoulSilver, what they evolve from and what they evolve into, and Eevee and Umbreon, which
+// are not in those games' list
 static const u16 sMoonBallSpecies[] =
 {
     SPECIES_NIDORAN_F,

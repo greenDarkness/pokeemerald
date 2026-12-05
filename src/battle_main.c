@@ -80,6 +80,7 @@ static void CB2_HandleStartMultiBattle(void);
 static void CB2_HandleStartBattle(void);
 static void TryCorrectShedinjaLanguage(struct Pokemon *mon);
 static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 firstTrainer);
+static void SetFrontierTrainerBalls(void);
 static void BattleMainCB1(void);
 static void CB2_EndLinkBattle(void);
 static void EndLinkBattleInSteps(void);
@@ -751,6 +752,8 @@ static void CB2_InitBattleInternal(void)
         CreateNPCTrainerParty(&gEnemyParty[0], gTrainerBattleOpponent_A, TRUE);
         if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
             CreateNPCTrainerParty(&gEnemyParty[PARTY_SIZE / 2], gTrainerBattleOpponent_B, FALSE);
+        if ((gBattleTypeFlags & BATTLE_TYPE_TRAINER) && (gBattleTypeFlags & BATTLE_TYPE_FRONTIER))
+            SetFrontierTrainerBalls();
         SetWildMonHeldItem();
     }
 
@@ -2247,6 +2250,65 @@ static void TryApplyTrainerMonIVs(struct Pokemon *mon, const u8 *ivs)
     CalculateMonStats(mon);
 }
 
+// The ball of a trainer class, ITEM_NONE if it has none of its own.
+static u8 GetTrainerClassBall(u8 trainerClass)
+{
+    u32 i;
+
+    for (i = 0; gTrainerClassBalls[i].trainerClass != TRAINER_CLASS_BALLS_END; i++)
+    {
+        if (gTrainerClassBalls[i].trainerClass == trainerClass)
+            return gTrainerClassBalls[i].ball;
+    }
+    return ITEM_NONE;
+}
+
+// The ball a trainer's Pokemon is sent out of (see src/data/trainer_parties.h). monBall is the
+// .ball of its party entry.
+static u8 GetTrainerMonBall(u16 trainerNum, u8 monBall)
+{
+    u8 ball = monBall;
+
+    if (ball == ITEM_NONE)
+        ball = gTrainers[trainerNum].ball;
+    if (ball == ITEM_NONE)
+        ball = GetTrainerClassBall(gTrainers[trainerNum].trainerClass);
+    if (ball == ITEM_NONE)
+        ball = ITEM_POKE_BALL;
+    return ball;
+}
+
+// Puts the Pokemon of a Battle Frontier or Battle Tent trainer in the ball of the trainer's
+// class, if it has one. Their parties are made ahead of the battle, by each facility.
+static void SetFrontierTrainerPartyBalls(struct Pokemon *party, u32 count, u16 trainerId)
+{
+    u8 ball = GetTrainerClassBall(GetFrontierOpponentClass(trainerId));
+    u32 i;
+
+    if (ball == ITEM_NONE)
+        return;
+    for (i = 0; i < count; i++)
+    {
+        if (GetMonData(&party[i], MON_DATA_SPECIES, NULL) != SPECIES_NONE)
+            SetMonData(&party[i], MON_DATA_POKEBALL, &ball);
+    }
+}
+
+static void SetFrontierTrainerBalls(void)
+{
+    if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
+    {
+        SetFrontierTrainerPartyBalls(&gEnemyParty[0], PARTY_SIZE / 2, gTrainerBattleOpponent_A);
+        SetFrontierTrainerPartyBalls(&gEnemyParty[PARTY_SIZE / 2], PARTY_SIZE / 2, gTrainerBattleOpponent_B);
+    }
+    else
+    {
+        SetFrontierTrainerPartyBalls(&gEnemyParty[0], PARTY_SIZE, gTrainerBattleOpponent_A);
+    }
+    if (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER)
+        SetFrontierTrainerPartyBalls(&gPlayerParty[MULTI_PARTY_SIZE], MULTI_PARTY_SIZE, gPartnerTrainerId);
+}
+
 static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 firstTrainer)
 {
     u32 nameHash = 0;
@@ -2254,6 +2316,7 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
     u8 fixedIV;
     s32 i, j;
     u8 monsCount;
+    u8 ball;
 
 
     if (trainerNum == TRAINER_SECRET_BASE)
@@ -2339,6 +2402,7 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
                     SetMonData(&party[i], MON_DATA_ABILITY_NUM, &abilityNum);
                 }
 
+                ball = partyData[i].ball;
                 break;
             }
             case F_TRAINER_PARTY_CUSTOM_MOVESET:
@@ -2389,6 +2453,7 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
                 }
 
                 SetTrainerMonMoves(&party[i], partyData[i].species, partyData[i].lvl, partyData[i].moves);
+                ball = partyData[i].ball;
                 break;
             }
             case F_TRAINER_PARTY_HELD_ITEM:
@@ -2439,6 +2504,7 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
                 }
 
                 SetMonData(&party[i], MON_DATA_HELD_ITEM, &partyData[i].heldItem);
+                ball = partyData[i].ball;
                 break;
             }
             case F_TRAINER_PARTY_CUSTOM_MOVESET | F_TRAINER_PARTY_HELD_ITEM:
@@ -2492,9 +2558,16 @@ static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 fir
                 SetMonData(&party[i], MON_DATA_HELD_ITEM, &partyData[i].heldItem);
 
                 SetTrainerMonMoves(&party[i], partyData[i].species, partyData[i].lvl, partyData[i].moves);
+                ball = partyData[i].ball;
                 break;
             }
+            default:
+                ball = ITEM_NONE;
+                break;
             }
+
+            ball = GetTrainerMonBall(trainerNum, ball);
+            SetMonData(&party[i], MON_DATA_POKEBALL, &ball);
         }
 
         gBattleTypeFlags |= gTrainers[trainerNum].doubleBattle;

@@ -1,3 +1,25 @@
+// The ball a trainer's Pokemon are sent out of. The most specific setting wins:
+//
+//   1. The Pokemon's own: .ball in its entry of the trainer's party, in this file.
+//          {.lvl = 20, .species = SPECIES_WURMPLE, .ball = ITEM_PREMIER_BALL},
+//   2. Its trainer's, for the whole team: .ball in the trainer's entry (src/data/trainers.h,
+//      kanto_trainers.h, johto_trainers.h).
+//          [TRAINER_RICK] = { ... .ball = ITEM_NEST_BALL, ... },
+//   3. Its trainer's class: gTrainerClassBalls below. This is the only setting that Battle
+//      Frontier and Battle Tent trainers have (their class is their facility class's trainer
+//      class, gFacilityClassToTrainerClass).
+//   4. A Poke Ball.
+//
+// Any ball can be used, the Johto balls too. Leave .ball out (or ITEM_NONE) to fall through to
+// the next setting.
+const struct TrainerClassBall gTrainerClassBalls[] =
+{
+    {TRAINER_CLASS_BUG_CATCHER, ITEM_NET_BALL},
+    {TRAINER_CLASS_SWIMMER_M, ITEM_DIVE_BALL},
+    {TRAINER_CLASS_SWIMMER_F, ITEM_DIVE_BALL},
+    {TRAINER_CLASS_BALLS_END, ITEM_NONE},
+};
+
 static const struct TrainerMonItemCustomMoves sParty_Sawyer1[] = {
     {
         .iv = 255,
@@ -4752,6 +4774,7 @@ static const struct TrainerMonItemCustomMoves sParty_Roxanne1[] = {
         .species = SPECIES_NOSEPASS,
         .heldItem = ITEM_SITRUS_BERRY,
         .moves = {MOVE_ROCK_TOMB, MOVE_THUNDER_WAVE, MOVE_SANDSTORM, MOVE_EXPLOSION},
+        .ball = ITEM_ULTRA_BALL,
     },
     {
         .iv = 255,
@@ -15327,6 +15350,7 @@ static const struct TrainerMonItemCustomMoves sParty_Roxanne2[] = {
         .species = SPECIES_NOSEPASS,
         .heldItem = ITEM_SITRUS_BERRY,
         .moves = {MOVE_DOUBLE_TEAM, MOVE_EXPLOSION, MOVE_PROTECT, MOVE_ROCK_SLIDE},
+        .ball = ITEM_ULTRA_BALL,
     },
 };
 
@@ -15365,6 +15389,7 @@ static const struct TrainerMonItemCustomMoves sParty_Roxanne3[] = {
         .species = SPECIES_NOSEPASS,
         .heldItem = ITEM_SITRUS_BERRY,
         .moves = {MOVE_DOUBLE_TEAM, MOVE_EXPLOSION, MOVE_PROTECT, MOVE_ROCK_SLIDE},
+        .ball = ITEM_ULTRA_BALL,
     },
 };
 
@@ -15403,6 +15428,7 @@ static const struct TrainerMonItemCustomMoves sParty_Roxanne4[] = {
         .species = SPECIES_NOSEPASS,
         .heldItem = ITEM_SITRUS_BERRY,
         .moves = {MOVE_DOUBLE_TEAM, MOVE_EXPLOSION, MOVE_PROTECT, MOVE_ROCK_SLIDE},
+        .ball = ITEM_ULTRA_BALL,
     },
 };
 
@@ -15448,6 +15474,7 @@ static const struct TrainerMonItemCustomMoves sParty_Roxanne5[] = {
         .species = SPECIES_NOSEPASS,
         .heldItem = ITEM_SITRUS_BERRY,
         .moves = {MOVE_DOUBLE_TEAM, MOVE_EXPLOSION, MOVE_PROTECT, MOVE_ROCK_SLIDE},
+        .ball = ITEM_ULTRA_BALL,
     },
 };
 
