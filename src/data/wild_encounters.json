@@ -7272,7 +7272,7 @@
               {
                 "min_level": 27,
                 "max_level": 27,
-                "species": "SPECIES_ODDISH"
+                "species": "SPECIES_GIRAFARIG"
               },
               {
                 "min_level": 29,
@@ -7282,7 +7282,7 @@
               {
                 "min_level": 29,
                 "max_level": 29,
-                "species": "SPECIES_ODDISH"
+                "species": "SPECIES_WOBBUFFET"
               },
               {
                 "min_level": 27,
@@ -7290,14 +7290,14 @@
                 "species": "SPECIES_NATU"
               },
               {
-                "min_level": 29,
-                "max_level": 29,
-                "species": "SPECIES_GLOOM"
+                "min_level": 35,
+                "max_level": 35,
+                "species": "SPECIES_DONPHAN"
               },
               {
-                "min_level": 31,
-                "max_level": 31,
-                "species": "SPECIES_GLOOM"
+                "min_level": 40,
+                "max_level": 40,
+                "species": "SPECIES_DONPHAN"
               },
               {
                 "min_level": 29,
@@ -7371,7 +7371,7 @@
               {
                 "min_level": 27,
                 "max_level": 27,
-                "species": "SPECIES_ODDISH"
+                "species": "SPECIES_GIRAFARIG"
               },
               {
                 "min_level": 29,
@@ -7381,7 +7381,7 @@
               {
                 "min_level": 29,
                 "max_level": 29,
-                "species": "SPECIES_ODDISH"
+                "species": "SPECIES_WOBBUFFET"
               },
               {
                 "min_level": 27,
@@ -7389,14 +7389,14 @@
                 "species": "SPECIES_DODUO"
               },
               {
-                "min_level": 29,
-                "max_level": 29,
-                "species": "SPECIES_GLOOM"
+                "min_level": 40,
+                "max_level": 40,
+                "species": "SPECIES_RHYDON"
               },
               {
                 "min_level": 31,
                 "max_level": 31,
-                "species": "SPECIES_GLOOM"
+                "species": "SPECIES_WYNAUT"
               },
               {
                 "min_level": 29,
