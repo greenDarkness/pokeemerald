@@ -179,7 +179,7 @@ void ClearRoamerData(void)
     GetRoamer(ROAMER_LATI)->species = SPECIES_LATIAS;
 }
 
-void ClearRoamerLocationData(void)
+void ClearRoamerLocationHistory(void)
 {
     u32 i;
 
@@ -188,6 +188,13 @@ void ClearRoamerLocationData(void)
         sLocationHistory[i][MAP_GRP] = 0;
         sLocationHistory[i][MAP_NUM] = 0;
     }
+}
+
+void ClearRoamerLocationData(void)
+{
+    u32 i;
+
+    ClearRoamerLocationHistory();
 
     for (i = 0; i < ROAMER_COUNT; i++)
     {
@@ -222,13 +229,7 @@ static void CreateInitialRoamerMon(u32 id, u16 species)
 // gSpecialVar_0x8004 here corresponds to the options in the multichoice MULTI_TV_LATI (0 for 'Red', 1 for 'Blue')
 void InitRoamer(void)
 {
-    u32 i;
-
-    for (i = 0; i < ARRAY_COUNT(sLocationHistory); i++)
-    {
-        sLocationHistory[i][MAP_GRP] = 0;
-        sLocationHistory[i][MAP_NUM] = 0;
-    }
+    ClearRoamerLocationHistory();
     CreateInitialRoamerMon(ROAMER_LATI, gSpecialVar_0x8004 ? SPECIES_LATIOS : SPECIES_LATIAS);
 }
 

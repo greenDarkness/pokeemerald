@@ -39,8 +39,22 @@ SafariZone_EventScript_OutOfBalls::
 	releaseall
 	goto SafariZone_EventScript_Exit
 
+@ Prof. Birch's trip (VAR_BIRCH_SAFARI_TRIP_STATE): his one Poke Ball is used, so the player has a Pokemon
+SafariZone_EventScript_BirchTripCaughtPokemon::
+	lockall
+	setflag FLAG_SYS_POKEMON_GET
+	playse SE_DING_DONG
+	message SafariZone_Text_BirchTripCaughtPokemon
+	waitmessage
+	waitbuttonpress
+	releaseall
+	goto SafariZone_EventScript_Exit
+
 EventScript_PokeBlockFeeder::
 	lockall
+	@ (only the player of Prof. Birch's trip is in here without one)
+	checkitem ITEM_POKEBLOCK_CASE
+	goto_if_eq VAR_RESULT, FALSE, SafariZone_EventScript_FeederNoPokeblockCase
 	special GetPokeblockFeederInFront
 	goto_if_ne VAR_RESULT, 0xFFFF, SafariZone_EventScript_PokeblockPresent
 	msgbox SafariZone_Text_PlacePokeblockOnFeeder, MSGBOX_YESNO
@@ -71,6 +85,11 @@ SafariZone_EventScript_PokeblockPresent::
 	releaseall
 	end
 
+SafariZone_EventScript_FeederNoPokeblockCase::
+	msgbox SafariZone_Text_FeederNoPokeblockCase, MSGBOX_DEFAULT
+	releaseall
+	end
+
 SafariZone_Text_WouldYouLikeToExit:
 	.string "Would you like to exit the SAFARI\n"
 	.string "ZONE right now?$"
@@ -83,9 +102,18 @@ SafariZone_Text_OutOfBalls:
 	.string "You've run out of SAFARI BALLS.\n"
 	.string "Your SAFARI Game is over.$"
 
+SafariZone_Text_BirchTripCaughtPokemon:
+	.string "Ding-dong! You caught a POKéMON!\n"
+	.string "PROF. BIRCH is waiting for you.$"
+
 SafariZone_Text_PlacePokeblockOnFeeder:
 	.string "Would you like to place a {POKEBLOCK}\n"
 	.string "on the {POKEBLOCK} FEEDER?$"
+
+SafariZone_Text_FeederNoPokeblockCase:
+	.string "It's a {POKEBLOCK} FEEDER.\p"
+	.string "You don't have a {POKEBLOCK} CASE,\n"
+	.string "so there's nothing to place on it.$"
 
 SafariZone_Text_PokeblockStillHere:
 	.string "The {STR_VAR_1} you left\n"
@@ -178,6 +206,18 @@ SafariZone_South_Text_ExitEarlyThankYouForPlaying:
 	.string "BALLS.\p"
 	.string "Thank you for playing.\n"
 	.string "We hope to see you again.$"
+
+SafariZone_South_Text_BirchTripExitWithoutPokemon:
+	.string "You haven't caught a POKéMON yet.\n"
+	.string "Would you like to exit the SAFARI\l"
+	.string "ZONE anyway?$"
+
+SafariZone_South_Text_BirchTripComeBackAnytime:
+	.string "Okay.\p"
+	.string "Please come back in whenever\n"
+	.string "you're ready.\p"
+	.string "The PROFESSOR's arrangement will\n"
+	.string "still stand.$"
 
 SafariZone_South_Text_GoodLuck:
 	.string "Good luck!\p"

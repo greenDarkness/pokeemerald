@@ -52,6 +52,7 @@ static const u8 sLockoutByBadge[9]   = {40,50,60,70,80,90,100,100,100};
 #include "menu_specialized.h"
 #include "data.h"
 #include "catch_minigame.h"
+#include "safari_zone.h"
 #include "constants/abilities.h"
 #include "constants/battle_anim.h"
 #include "constants/battle_move_effects.h"
@@ -10976,6 +10977,18 @@ static u8 GetBallThrowAnimCase(u8 shakes, bool8 critical)
     return shakes;
 }
 
+// The thrown ball holds: the battle script goes on to the caught Pokemon.
+static void SetBallThrowCaught(void)
+{
+    gBattlescriptCurrInstr = BattleScript_SuccessBallThrow;
+    SetMonData(&gEnemyParty[gBattlerPartyIndexes[gBattlerTarget]], MON_DATA_POKEBALL, &gLastUsedItem);
+
+    if (CalculatePlayerPartyCount() == PARTY_SIZE)
+        gBattleCommunication[MULTISTRING_CHOOSER] = 0;
+    else
+        gBattleCommunication[MULTISTRING_CHOOSER] = 1;
+}
+
 // Called from ball animation (SpriteCB_Ball_Bounce_Step) when 1 bounce remains
 // This runs the catch calculation during the animation, setting ballThrowCaseId
 // so the ball knows what to do when it settles.
@@ -10993,6 +11006,15 @@ void CalculateCatchResult(void)
 
     // End the minigame and get the result
     CatchMinigame_EndNow();
+
+    // Prof. Birch's Poke Ball never fails, whatever it is thrown at
+    if (IsBirchSafariTrip())
+    {
+        gBattleSpritesDataPtr->animationData->ballThrowCaseId = BALL_3_SHAKES_SUCCESS;
+        SetBallThrowCaught();
+        CatchMinigame_ResetWinState();
+        return;
+    }
 
     // Get base catch rate
     if (gLastUsedItem == ITEM_SAFARI_BALL)
@@ -11205,13 +11227,7 @@ void CalculateCatchResult(void)
     // Set battle script based on result
     if (shakes == BALL_3_SHAKES_SUCCESS)
     {
-        gBattlescriptCurrInstr = BattleScript_SuccessBallThrow;
-        SetMonData(&gEnemyParty[gBattlerPartyIndexes[gBattlerTarget]], MON_DATA_POKEBALL, &gLastUsedItem);
-
-        if (CalculatePlayerPartyCount() == PARTY_SIZE)
-            gBattleCommunication[MULTISTRING_CHOOSER] = 0;
-        else
-            gBattleCommunication[MULTISTRING_CHOOSER] = 1;
+        SetBallThrowCaught();
     }
     else
     {
@@ -11287,6 +11303,9 @@ static void Cmd_givecaughtmon(void)
     {
         MakeMonShiny(caughtMon);
     }
+
+    if (IsBirchSafariTrip())
+        SetBirchSafariTripMon(caughtMon);
     
     if (GiveMonToPlayer(caughtMon) != MON_GIVEN_TO_PARTY)
     {

@@ -1,5 +1,6 @@
 #include "global.h"
 #include "decompress.h"
+#include "event_data.h"
 #include "event_object_movement.h"
 #include "field_camera.h"
 #include "field_control_avatar.h"
@@ -3394,6 +3395,7 @@ static void SpriteCB_NPCFlyOut(struct Sprite *sprite)
 #define tAvatarFlags    data[15]
 
 // Sprite data for the fly bird
+#define sPassengerSpriteId data[5] // someone carried along with the player (see sFlyPassengerObjectEventId)
 #define sPlayerSpriteId data[6]
 #define sAnimCompleted  data[7]
 
@@ -3552,9 +3554,12 @@ static void (*const sWhistleFlyOutFuncs[])(struct Task *) =
     WhistleFlyOut_End,
 };
 
+#define tNoPose data[3] // the bird comes without the player calling it (special FlyPlayerToWarpDestination)
+
 u8 FldEff_WhistleFly(void)
 {
     u8 taskId = CreateTask(Task_WhistleFlyOut, 254);
+    gTasks[taskId].tNoPose = gFieldEffectArguments[0];
     return 0;
 }
 
@@ -3571,15 +3576,34 @@ static void WhistleFlyOut_FieldMovePose(struct Task *task)
         task->tAvatarFlags = gPlayerAvatar.flags;
         gPlayerAvatar.preventStep = TRUE;
         SetPlayerAvatarStateMask(PLAYER_AVATAR_FLAG_ON_FOOT);
-        SetPlayerAvatarFieldMove();
-        ObjectEventSetHeldMovement(objectEvent, MOVEMENT_ACTION_START_ANIM_IN_DIRECTION);
+        if (!task->tNoPose)
+        {
+            SetPlayerAvatarFieldMove();
+            ObjectEventSetHeldMovement(objectEvent, MOVEMENT_ACTION_START_ANIM_IN_DIRECTION);
+        }
         task->tState++;
     }
+}
+
+// Someone the bird of FLDEFF_WHISTLE_FLY carries along with the player: their object event id + 1,
+// or 0 for nobody. Set by special FlyPlayerToWarpDestination.
+EWRAM_DATA static u8 sFlyPassengerObjectEventId = 0;
+
+// Where the passenger sits behind the player, who moves up to make room
+#define FLY_PASSENGER_X_OFFSET        9
+#define FLY_PASSENGER_PLAYER_X_OFFSET -5
+
+static struct ObjectEvent *GetFlyPassenger(void)
+{
+    if (sFlyPassengerObjectEventId == 0)
+        return NULL;
+    return &gObjectEvents[sFlyPassengerObjectEventId - 1];
 }
 
 static void WhistleFlyOut_SwoopDown(struct Task *task)
 {
     struct ObjectEvent *objectEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
+    struct ObjectEvent *passenger = GetFlyPassenger();
     if (ObjectEventClearHeldMovementIfFinished(objectEvent))
     {
         // Dragonite swoops in from above - no ball animation
@@ -3587,6 +3611,8 @@ static void WhistleFlyOut_SwoopDown(struct Task *task)
         task->tBirdSpriteId = CreateFlyBirdSprite();
         StartFlyBirdSwoopDown(task->tBirdSpriteId);
         ObjectEventSetHeldMovement(objectEvent, MOVEMENT_ACTION_FACE_LEFT);
+        if (passenger != NULL)
+            ObjectEventSetHeldMovement(passenger, MOVEMENT_ACTION_FACE_LEFT);
         task->tTimer = 0;
         task->tState++;
     }
@@ -3594,13 +3620,23 @@ static void WhistleFlyOut_SwoopDown(struct Task *task)
 
 static void WhistleFlyOut_JumpOnBird(struct Task *task)
 {
-    if ((++task->tTimer) >= 20)
+    // The bird that comes on its own picks its riders up as it passes over them, as with Fly
+    if ((++task->tTimer) >= (task->tNoPose ? 8 : 20))
     {
         struct ObjectEvent *objectEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
+        struct ObjectEvent *passenger = GetFlyPassenger();
         ObjectEventSetGraphicsId(objectEvent, GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_SURFING));
         StartSpriteAnim(&gSprites[objectEvent->spriteId], ANIM_GET_ON_OFF_POKEMON_WEST);
         objectEvent->inanimate = TRUE;
+        // (the Whistle's own player doesn't hop: the turn to the left is still held)
+        if (task->tNoPose)
+            ObjectEventClearHeldMovementIfActive(objectEvent);
         ObjectEventSetHeldMovement(objectEvent, MOVEMENT_ACTION_JUMP_IN_PLACE_LEFT);
+        if (passenger != NULL)
+        {
+            ObjectEventClearHeldMovementIfActive(passenger);
+            ObjectEventSetHeldMovement(passenger, MOVEMENT_ACTION_JUMP_IN_PLACE_LEFT);
+        }
         if (task->tAvatarFlags & PLAYER_AVATAR_FLAG_SURFING)
             DestroySprite(&gSprites[objectEvent->fieldEffectSpriteId]);
         task->tTimer = 0;
@@ -3613,10 +3649,19 @@ static void WhistleFlyOut_FlyOff(struct Task *task)
     if ((++task->tTimer) >= 10)
     {
         struct ObjectEvent *objectEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
+        struct ObjectEvent *passenger = GetFlyPassenger();
         ObjectEventClearHeldMovementIfActive(objectEvent);
         objectEvent->inanimate = FALSE;
         objectEvent->noShadow = TRUE;
         SetFlyBirdPlayerSpriteId(task->tBirdSpriteId, objectEvent->spriteId);
+        if (passenger != NULL)
+        {
+            ObjectEventClearHeldMovementIfActive(passenger);
+            passenger->noShadow = TRUE;
+            // From here on its sprite goes where the bird does, and nothing else moves it
+            FreezeObjectEvent(passenger);
+            gSprites[task->tBirdSpriteId].sPassengerSpriteId = passenger->spriteId;
+        }
         CameraObjectFreeze();
         task->tState++;
     }
@@ -3640,23 +3685,52 @@ static void WhistleFlyOut_End(struct Task *task)
     }
 }
 
+#undef tNoPose
+
 // Task that runs on the field while FLDEFF_WHISTLE_FLY plays, then warps to destination
+// data[1]: started by special FlyPlayerToWarpDestination instead of the Whistle
 static void Task_WhistleUseFly(u8 taskId)
 {
     if (!gTasks[taskId].data[0])
     {
         if (!IsWeatherNotFadingIn())
             return;
+        gFieldEffectArguments[0] = gTasks[taskId].data[1];
         FieldEffectStart(FLDEFF_WHISTLE_FLY);
         gTasks[taskId].data[0]++;
     }
     if (!FieldEffectActiveListContains(FLDEFF_WHISTLE_FLY))
     {
+        sFlyPassengerObjectEventId = 0;
         Overworld_ResetStateAfterFly();
         WarpIntoMap();
         SetMainCallback2(CB2_LoadMap);
-        gFieldCallback = FieldCallback_FlyIntoMap;
+        // There is no flying into a building: the player is simply there, as after a warp
+        if (gTasks[taskId].data[1] && !IsMapTypeOutdoors(gMapHeader.mapType))
+            gFieldCallback = NULL;
+        else
+            gFieldCallback = FieldCallback_FlyIntoMap;
         DestroyTask(taskId);
+    }
+}
+
+// Script special: a bird picks the player up and carries them to the destination set with
+// setwarp, as the Whistle's does. VAR_0x8004 is the local id of someone on the map it carries
+// along with the player, or 0. Follow it with waitstate; the script ends with the map.
+void FlyPlayerToWarpDestination(void)
+{
+    u8 taskId = CreateTask(Task_WhistleUseFly, 0);
+    u8 objectEventId;
+
+    gTasks[taskId].data[1] = TRUE;
+    FreezeObjectEvents();
+    sFlyPassengerObjectEventId = 0;
+    if (gSpecialVar_0x8004 != 0
+     && !TryGetObjectEventIdByLocalIdAndMap(gSpecialVar_0x8004, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup, &objectEventId))
+    {
+        // (the passenger turns and hops on as the player does)
+        sFlyPassengerObjectEventId = objectEventId + 1;
+        UnfreezeObjectEvent(&gObjectEvents[objectEventId]);
     }
 }
 
@@ -3703,6 +3777,7 @@ static void StartFlyBirdSwoopDown(u8 spriteId)
     sprite->y2 = 0;
     memset(&sprite->data[0], 0, 8 * sizeof(u16) /* zero all data cells */);
     sprite->sPlayerSpriteId = MAX_SPRITES;
+    sprite->sPassengerSpriteId = MAX_SPRITES;
 }
 
 static void SetFlyBirdPlayerSpriteId(u8 birdSpriteId, u8 playerSpriteId)
@@ -3773,6 +3848,17 @@ static void SpriteCB_FlyBirdSwoopDown(struct Sprite *sprite)
         sprite1->y = sprite->y + sprite->y2 - 8;
         sprite1->x2 = 0;
         sprite1->y2 = 0;
+        // The two of them sit one behind the other
+        if (sprite->sPassengerSpriteId != MAX_SPRITES)
+        {
+            struct Sprite *passenger = &gSprites[sprite->sPassengerSpriteId];
+            passenger->coordOffsetEnabled = FALSE;
+            passenger->x = sprite1->x + FLY_PASSENGER_X_OFFSET;
+            passenger->y = sprite1->y;
+            passenger->x2 = 0;
+            passenger->y2 = 0;
+            sprite1->x += FLY_PASSENGER_PLAYER_X_OFFSET;
+        }
     }
     if (sprite->data[2] >= 0x80)
     {
@@ -3991,6 +4077,7 @@ static void FlyInFieldEffect_End(struct Task *task)
 #undef tTimer
 #undef tAvatarFlags
 #undef sPlayerSpriteId
+#undef sPassengerSpriteId
 #undef sAnimCompleted
 
 #define tState         data[1]

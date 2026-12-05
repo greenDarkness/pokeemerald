@@ -49,10 +49,24 @@ SafariZone_South_EventScript_ExitAttendant::
 	lock
 	faceplayer
 	goto_if_unset FLAG_GOOD_LUCK_SAFARI_ZONE, SafariZone_South_EventScript_GoodLuck
+	goto_if_eq VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_CATCHING, SafariZone_South_EventScript_BirchTripExitAttendant
 	msgbox SafariZone_South_Text_StillHaveTimeExit, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, YES, SafariZone_South_EventScript_ExitEarly
 	msgbox SafariZone_South_Text_EnjoyTheRestOfYourAdventure, MSGBOX_DEFAULT
 	release
+	end
+
+@ On Prof. Birch's trip there is no time to have left, and no Safari Balls to take back
+SafariZone_South_EventScript_BirchTripExitAttendant::
+	msgbox SafariZone_South_Text_BirchTripExitWithoutPokemon, MSGBOX_YESNO
+	goto_if_eq VAR_RESULT, YES, SafariZone_South_EventScript_BirchTripExitEarly
+	msgbox SafariZone_South_Text_EnjoyTheRestOfYourAdventure, MSGBOX_DEFAULT
+	release
+	end
+
+SafariZone_South_EventScript_BirchTripExitEarly::
+	msgbox SafariZone_South_Text_BirchTripComeBackAnytime, MSGBOX_DEFAULT
+	goto SafariZone_South_EventScript_LeaveThroughDoor
 	end
 
 SafariZone_South_EventScript_GoodLuck::
@@ -63,6 +77,7 @@ SafariZone_South_EventScript_GoodLuck::
 
 SafariZone_South_EventScript_ExitEarly::
 	msgbox SafariZone_South_Text_ExitEarlyThankYouForPlaying, MSGBOX_DEFAULT
+SafariZone_South_EventScript_LeaveThroughDoor::
 	closemessage
 	switch VAR_FACING
 	case DIR_NORTH, SafariZone_South_EventScript_ExitEarlyNorth

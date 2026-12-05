@@ -1,3 +1,6 @@
+@ Set as the lab is entered when Birch has to tell the player his starters are gone
+.equ VAR_BIRCH_GAVE_AWAY_STARTERS_EVENT, VAR_TEMP_5
+
 LittlerootTown_ProfessorBirchsLab_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, LittlerootTown_ProfessorBirchsLab_OnTransition
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, LittlerootTown_ProfessorBirchsLab_OnWarp
@@ -23,10 +26,19 @@ LittlerootTown_ProfessorBirchsLab_MapScripts::
 LittlerootTown_ProfessorBirchsLab_OnTransition:
 	call Common_EventScript_SetupRivalGfxId
 	call ProfBirch_EventScript_UpdateLocation
+	call_if_eq VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_STARTERS_GONE, LittlerootTown_ProfessorBirchsLab_EventScript_SetBirchWaitingForPlayer
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6, LittlerootTown_ProfessorBirchsLab_EventScript_SetAfterJohtoStarterLayout
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 4, LittlerootTown_ProfessorBirchsLab_EventScript_SetJohtoStarterLayout
 	goto_if_eq VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 3, LittlerootTown_ProfessorBirchsLab_EventScript_CheckReadyForJohtoStarter
 	end
+
+@ The player didn't get a starter on the first day (VAR_BIRCH_SAFARI_TRIP_STATE): Birch is back
+@ from Route 101 without them. He speaks up as a player who has met his kid walks in.
+LittlerootTown_ProfessorBirchsLab_EventScript_SetBirchWaitingForPlayer::
+	clearflag FLAG_HIDE_LITTLEROOT_TOWN_BIRCHS_LAB_BIRCH
+	goto_if_eq VAR_LITTLEROOT_TOWN_STATE, 0, Common_EventScript_NopReturn
+	setvar VAR_BIRCH_GAVE_AWAY_STARTERS_EVENT, 1
+	return
 
 LittlerootTown_ProfessorBirchsLab_EventScript_CheckReadyForJohtoStarter::
 	specialvar VAR_RESULT, HasAllHoennMons
@@ -101,12 +113,14 @@ LittlerootTown_ProfessorBirchsLab_OnFrame:
 	map_script_2 VAR_BIRCH_LAB_STATE, 4, LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedexEvent
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 1, LittlerootTown_ProfessorBirchsLab_EventScript_UpgradeToNationalDex
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 4, LittlerootTown_ProfessorBirchsLab_EventScript_ChooseJohtoStarter
+	map_script_2 VAR_BIRCH_GAVE_AWAY_STARTERS_EVENT, 1, LittlerootTown_ProfessorBirchsLab_EventScript_GaveAwayStartersEvent
 	.2byte 0
 
 @ The starter is technically given prior to this on Route 101 by special ChooseStarter
 @ This is just where the game tells you its yours and lets you nickname it
 LittlerootTown_ProfessorBirchsLab_EventScript_GiveStarterEvent::
 	lockall
+	goto_if_eq VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_DONE, LittlerootTown_ProfessorBirchsLab_EventScript_BackFromSafariZone
 	bufferleadmonspeciesname STR_VAR_1
 	message LittlerootTown_ProfessorBirchsLab_Text_LikeYouToHavePokemon
 	waitmessage
@@ -129,6 +143,70 @@ LittlerootTown_ProfessorBirchsLab_EventScript_GoSeeRival::
 	setvar VAR_BIRCH_LAB_STATE, 3
 	releaseall
 	end
+
+@ Birch brought the player back from the Safari Zone with the Pokemon caught there
+@ (Route121_SafariZoneEntrance_EventScript_BirchTakesPlayerHome). It was named when caught.
+LittlerootTown_ProfessorBirchsLab_EventScript_BackFromSafariZone::
+	special ForgetBirchSafariTrip
+	bufferleadmonspeciesname STR_VAR_1
+	msgbox LittlerootTown_ProfessorBirchsLab_Text_YouHaveYourOwnPokemonNow, MSGBOX_DEFAULT
+	goto LittlerootTown_ProfessorBirchsLab_EventScript_GoSeeRival
+	end
+
+@ Birch has no starter left for the player, and leads the way out to take them to the Safari Zone
+LittlerootTown_ProfessorBirchsLab_EventScript_GaveAwayStartersEvent::
+	lockall
+	setvar VAR_BIRCH_GAVE_AWAY_STARTERS_EVENT, 0
+	applywaitmovement LOCALID_PLAYER, LittlerootTown_ProfessorBirchsLab_Movement_PlayerEnterLabForPokedex
+	playse SE_PIN
+	applywaitmovement LOCALID_BIRCHS_LAB_BIRCH, Common_Movement_ExclamationMark
+	applywaitmovement LOCALID_BIRCHS_LAB_BIRCH, Common_Movement_Delay48
+	msgbox LittlerootTown_ProfessorBirchsLab_Text_GaveAwayEveryPokemon, MSGBOX_DEFAULT
+	closemessage
+	@ He walks out of the door with the player two steps behind him, so he is seen leaving
+	applymovement LOCALID_BIRCHS_LAB_BIRCH, LittlerootTown_ProfessorBirchsLab_Movement_BirchLeaveLab
+	applymovement LOCALID_PLAYER, LittlerootTown_ProfessorBirchsLab_Movement_PlayerFollowBirch
+	waitmovement 0
+	playse SE_EXIT
+	removeobject LOCALID_BIRCHS_LAB_BIRCH
+	delay 16
+	applywaitmovement LOCALID_PLAYER, LittlerootTown_ProfessorBirchsLab_Movement_PlayerFollowBirchOut
+	setvar VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_LEAVING_LAB
+	warp MAP_LITTLEROOT_TOWN, 7, 16
+	waitstate
+	end
+
+@ From (6, 4) around the player at (6, 5), and out of the door at (7, 12)
+LittlerootTown_ProfessorBirchsLab_Movement_BirchLeaveLab:
+	walk_right
+	walk_down
+	walk_down
+	walk_down
+	walk_down
+	walk_down
+	walk_down
+	walk_down
+	walk_down
+	step_end
+
+@ Onto (7, 5) once he is past it, then down behind him to (7, 10) as he reaches the door
+LittlerootTown_ProfessorBirchsLab_Movement_PlayerFollowBirch:
+	delay_16
+	walk_in_place_faster_right
+	delay_16
+	delay_8
+	walk_right
+	walk_down
+	walk_down
+	walk_down
+	walk_down
+	walk_down
+	step_end
+
+LittlerootTown_ProfessorBirchsLab_Movement_PlayerFollowBirchOut:
+	walk_down
+	walk_down
+	step_end
 
 LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedexEvent::
 	lockall
@@ -266,9 +344,16 @@ LittlerootTown_ProfessorBirchsLab_EventScript_Aide::
 	lock
 	faceplayer
 	goto_if_ge VAR_BIRCH_LAB_STATE, 3, LittlerootTown_ProfessorBirchsLab_EventScript_AideReceivedStarter
+	goto_if_unset FLAG_HIDE_LITTLEROOT_TOWN_BIRCHS_LAB_BIRCH, LittlerootTown_ProfessorBirchsLab_EventScript_AideBirchIsBack
 	goto_if_set FLAG_BIRCH_AIDE_MET, LittlerootTown_ProfessorBirchsLab_EventScript_AideAlreadyMet
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BirchAwayOnFieldwork, MSGBOX_DEFAULT
 	setflag FLAG_BIRCH_AIDE_MET
+	release
+	end
+
+@ Birch is in the lab before the player has a Pokemon: he gave his starters away (VAR_BIRCH_SAFARI_TRIP_STATE)
+LittlerootTown_ProfessorBirchsLab_EventScript_AideBirchIsBack::
+	msgbox LittlerootTown_ProfessorBirchsLab_Text_BirchIsBackFromFieldwork, MSGBOX_DEFAULT
 	release
 	end
 
@@ -510,6 +595,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter::
 LittlerootTown_ProfessorBirchsLab_EventScript_Birch::
 	lock
 	faceplayer
+	goto_if_eq VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_STARTERS_GONE, LittlerootTown_ProfessorBirchsLab_EventScript_BirchGoMeetMyKid
 	goto_if_eq VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 5, LittlerootTown_ProfessorBirchsLab_EventScript_CanHaveAnyOneOfRarePokemon
 	goto_if_eq VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 2, LittlerootTown_ProfessorBirchsLab_EventScript_GrassyPatchWaiting
 	goto_if_unset FLAG_HAS_MATCH_CALL, LittlerootTown_ProfessorBirchsLab_EventScript_TryRatePokedexOrRegister
@@ -519,6 +605,13 @@ LittlerootTown_ProfessorBirchsLab_EventScript_Birch::
 
 LittlerootTown_ProfessorBirchsLab_EventScript_CanHaveAnyOneOfRarePokemon::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_CanHaveAnyOneOfRarePokemon, MSGBOX_DEFAULT
+	release
+	end
+
+@ Birch has no starter left for the player (VAR_BIRCH_SAFARI_TRIP_STATE). Those who have met his
+@ kid hear about it as they walk in, see LittlerootTown_ProfessorBirchsLab_EventScript_GaveAwayStartersEvent
+LittlerootTown_ProfessorBirchsLab_EventScript_BirchGoMeetMyKid::
+	msgbox LittlerootTown_ProfessorBirchsLab_Text_GoMeetMyKidFirst, MSGBOX_DEFAULT
 	release
 	end
 
@@ -742,6 +835,61 @@ LittlerootTown_ProfessorBirchsLab_Text_BirchIsntOneForDeskWork:
 	.string "He's the type of person who would\l"
 	.string "rather go outside and experience\l"
 	.string "things than read about them here.$"
+
+LittlerootTown_ProfessorBirchsLab_Text_BirchIsBackFromFieldwork:
+	.string "Hunh? PROF. BIRCH?\p"
+	.string "The PROF's back from his fieldwork.\n"
+	.string "Ergo, he is here.\p"
+	.string "He hasn't stopped pacing around the\n"
+	.string "LAB since he got back, though.\p"
+	.string "He gave away the last of his POKéMON\n"
+	.string "yesterday, and now something seems\l"
+	.string "to be weighing on his mind.$"
+
+LittlerootTown_ProfessorBirchsLab_Text_GoMeetMyKidFirst:
+	.string "PROF. BIRCH: Oh! You must be\n"
+	.string "{PLAYER}{KUN}, our new neighbor!\p"
+	.string "I've heard so much about you from\n"
+	.string "your father.\p"
+	.string "There's something I need to talk to\n"
+	.string "you about, but first things first.\p"
+	.string "Have you met my kid, {RIVAL}, yet?\p"
+	.string "Go on over and say hello, then come\n"
+	.string "back and see me, okay?$"
+
+LittlerootTown_ProfessorBirchsLab_Text_GaveAwayEveryPokemon:
+	.string "PROF. BIRCH: Oh! {PLAYER}{KUN}!\n"
+	.string "There you are!\p"
+	.string "I've heard so much about you from\n"
+	.string "your father.\p"
+	.string "He told me that you don't have your\n"
+	.string "own POKéMON yet, so I meant to give\l"
+	.string "you one of mine.\p"
+	.string "But, well… You see…\p"
+	.string "I waited for you all day yesterday,\n"
+	.string "and you never came by.\p"
+	.string "Somehow, I ended up giving away\n"
+	.string "every last one of them! Ahaha…\p"
+	.string "I'm terribly sorry, {PLAYER}{KUN}.\n"
+	.string "That was careless of me.\p"
+	.string "But don't you worry! I have a plan!\p"
+	.string "I know a place where you can catch\n"
+	.string "a POKéMON without having one of\l"
+	.string "your own.\p"
+	.string "It's a bit of a trip, but I'll take\n"
+	.string "you there myself.\p"
+	.string "Come on, follow me outside!$"
+
+LittlerootTown_ProfessorBirchsLab_Text_YouHaveYourOwnPokemonNow:
+	.string "PROF. BIRCH: Whew! Home at last.\p"
+	.string "So, {PLAYER}{KUN}.\p"
+	.string "It wasn't quite what I had planned,\n"
+	.string "but you have your own POKéMON now.\p"
+	.string "And you caught that {STR_VAR_1}\n"
+	.string "all by yourself, with a single\l"
+	.string "POKé BALL!\p"
+	.string "I guess you have your father's blood\n"
+	.string "in your veins after all!$"
 
 LittlerootTown_ProfessorBirchsLab_Text_BirchEnjoysRivalsHelpToo:
 	.string "PROF. BIRCH is studying the habitats\n"

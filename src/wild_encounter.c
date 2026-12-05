@@ -1056,6 +1056,13 @@ static void CreateWildMon(u16 species, u8 level)
         dangerousEncounterChance /= 2;
     }
 
+    // There are none for the player catching a first Pokemon on Prof. Birch's trip
+    if (IsBirchSafariTrip())
+    {
+        severeEncounterChance = 0;
+        dangerousEncounterChance = 0;
+    }
+
     // Reset encounter type
     gDangerousEncounterType = 0;
 

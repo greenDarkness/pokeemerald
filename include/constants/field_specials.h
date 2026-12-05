@@ -22,6 +22,17 @@
                              // or changing other IVs too): gStringVar2 asks whether to (then use
                              // PID_CHANGE_MODE_WITH_IV_FIX)
 
+// VAR_BIRCH_SAFARI_TRIP_STATE: a player without a starter by the second day finds that
+// Prof. Birch gave his away, and is taken to the Safari Zone to catch one (src/safari_zone.c)
+#define BIRCH_SAFARI_TRIP_NONE          0
+#define BIRCH_SAFARI_TRIP_STARTERS_GONE 1 // A day passed: Birch waits in his lab, Route 101 is closed
+#define BIRCH_SAFARI_TRIP_LEAVING_LAB   2 // Followed him out of the lab: he flies the player off
+#define BIRCH_SAFARI_TRIP_ARRIVING      3 // Landed at the Safari Zone: he walks the player to the counter
+#define BIRCH_SAFARI_TRIP_CATCHING      4 // He waits by the door until the player has caught a Pokemon
+#define BIRCH_SAFARI_TRIP_DONE          5 // Back in Littleroot with it
+
+#define BIRCH_SAFARI_TRIP_MON_LEVEL     5 // The level the Pokemon caught on the trip is set to
+
 // PC Locations
 #define PC_LOCATION_OTHER           0
 #define PC_LOCATION_BRENDANS_HOUSE  1

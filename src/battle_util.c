@@ -600,7 +600,8 @@ void HandleAction_SafariZoneBallThrow(void)
     gBattle_BG0_X = 0;
     gBattle_BG0_Y = 0;
     gNumSafariBalls--;
-    gLastUsedItem = ITEM_SAFARI_BALL;
+    // On Prof. Birch's trip the one ball is a Poke Ball, thrown like the Safari Balls are
+    gLastUsedItem = IsBirchSafariTrip() ? ITEM_POKE_BALL : ITEM_SAFARI_BALL;
     gBattlescriptCurrInstr = gBattlescriptsForBallThrow[ITEM_SAFARI_BALL];
     gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;
 }

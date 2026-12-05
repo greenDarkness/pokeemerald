@@ -6,6 +6,7 @@
 #include "battle_message.h"
 #include "bg.h"
 #include "data.h"
+#include "item.h"
 #include "item_menu.h"
 #include "link.h"
 #include "main.h"
@@ -21,6 +22,7 @@
 #include "util.h"
 #include "window.h"
 #include "constants/battle_anim.h"
+#include "constants/items.h"
 #include "constants/songs.h"
 #include "constants/rgb.h"
 
@@ -167,6 +169,31 @@ static void SafariBufferRunCommand(void)
     }
 }
 
+// The action menu's cursor positions
+#define SAFARI_MENU_BALL      0
+#define SAFARI_MENU_POKEBLOCK 1
+#define SAFARI_MENU_GO_NEAR   2
+#define SAFARI_MENU_RUN       3
+
+// Without a Pokeblock Case (the player of Prof. Birch's trip) there is no POKeBLOCK in the menu:
+// its place is left empty, and the cursor can't go there.
+static bool32 HasPokeblockAction(void)
+{
+    return CheckBagHasItem(ITEM_POKEBLOCK_CASE, 1);
+}
+
+static void MoveActionCursor(u8 change)
+{
+    u8 cursor = gActionSelectionCursor[gActiveBattler] ^ change;
+
+    if (cursor == SAFARI_MENU_POKEBLOCK && !HasPokeblockAction())
+        return;
+    PlaySE(SE_SELECT);
+    ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);
+    gActionSelectionCursor[gActiveBattler] = cursor;
+    ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
+}
+
 static void HandleInputChooseAction(void)
 {
     if (JOY_NEW(A_BUTTON))
@@ -175,16 +202,16 @@ static void HandleInputChooseAction(void)
 
         switch (gActionSelectionCursor[gActiveBattler])
         {
-        case 0:
+        case SAFARI_MENU_BALL:
             BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_BALL, 0);
             break;
-        case 1:
+        case SAFARI_MENU_POKEBLOCK:
             BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_POKEBLOCK, 0);
             break;
-        case 2:
+        case SAFARI_MENU_GO_NEAR:
             BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_GO_NEAR, 0);
             break;
-        case 3:
+        case SAFARI_MENU_RUN:
             BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_RUN, 0);
             break;
         }
@@ -193,42 +220,22 @@ static void HandleInputChooseAction(void)
     else if (JOY_NEW(DPAD_LEFT))
     {
         if (gActionSelectionCursor[gActiveBattler] & 1)
-        {
-            PlaySE(SE_SELECT);
-            ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);
-            gActionSelectionCursor[gActiveBattler] ^= 1;
-            ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
-        }
+            MoveActionCursor(1);
     }
     else if (JOY_NEW(DPAD_RIGHT))
     {
         if (!(gActionSelectionCursor[gActiveBattler] & 1))
-        {
-            PlaySE(SE_SELECT);
-            ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);
-            gActionSelectionCursor[gActiveBattler] ^= 1;
-            ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
-        }
+            MoveActionCursor(1);
     }
     else if (JOY_NEW(DPAD_UP))
     {
         if (gActionSelectionCursor[gActiveBattler] & 2)
-        {
-            PlaySE(SE_SELECT);
-            ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);
-            gActionSelectionCursor[gActiveBattler] ^= 2;
-            ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
-        }
+            MoveActionCursor(2);
     }
     else if (JOY_NEW(DPAD_DOWN))
     {
         if (!(gActionSelectionCursor[gActiveBattler] & 2))
-        {
-            PlaySE(SE_SELECT);
-            ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);
-            gActionSelectionCursor[gActiveBattler] ^= 2;
-            ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
-        }
+            MoveActionCursor(2);
     }
 }
 
@@ -451,7 +458,16 @@ static void SafariHandleChooseAction(void)
     s32 i;
 
     gBattlerControllerFuncs[gActiveBattler] = HandleChooseActionAfterDma3;
-    BattlePutTextOnWindow(gText_SafariZoneMenu, B_WIN_ACTION_MENU);
+    if (HasPokeblockAction())
+    {
+        BattlePutTextOnWindow(gText_SafariZoneMenu, B_WIN_ACTION_MENU);
+    }
+    else
+    {
+        BattlePutTextOnWindow(gText_SafariZoneMenuNoPokeblock, B_WIN_ACTION_MENU);
+        if (gActionSelectionCursor[gActiveBattler] == SAFARI_MENU_POKEBLOCK)
+            gActionSelectionCursor[gActiveBattler] = SAFARI_MENU_BALL;
+    }
 
     for (i = 0; i < 4; i++)
         ActionSelectionDestroyCursorAt(i);

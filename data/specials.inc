@@ -237,6 +237,9 @@ gSpecials::
 	def_special ResetSSTidalFlag
 	def_special EnterSafariMode
 	def_special ExitSafariMode
+	def_special EnterBirchSafariTrip
+	def_special ForgetBirchSafariTrip
+	def_special FlyPlayerToWarpDestination, waitstate=1
 	def_special GetPokeblockFeederInFront
 	def_special OpenPokeblockCaseOnFeeder, waitstate=1
 	def_special IsMirageIslandPresent

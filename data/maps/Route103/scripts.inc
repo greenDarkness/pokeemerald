@@ -67,12 +67,22 @@ Route103_EventScript_RivalMay::
 	applywaitmovement LOCALID_ROUTE103_RIVAL, Common_Movement_FacePlayer
 	applywaitmovement LOCALID_ROUTE103_RIVAL, Common_Movement_ExclamationMark
 	applywaitmovement LOCALID_ROUTE103_RIVAL, Common_Movement_Delay48
-	msgbox Route103_Text_MayLetsBattle, MSGBOX_DEFAULT
+	call_if_ne VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_DONE, Route103_EventScript_MayLetsBattle
+	call_if_eq VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_DONE, Route103_EventScript_MayLetsBattleSafariStarter
 	switch VAR_STARTER_MON
 	case 0, Route103_EventScript_StartMayBattleTreecko
 	case 1, Route103_EventScript_StartMayBattleTorchic
 	case 2, Route103_EventScript_StartMayBattleMudkip
 	end
+
+Route103_EventScript_MayLetsBattle::
+	msgbox Route103_Text_MayLetsBattle, MSGBOX_DEFAULT
+	return
+
+@ The player's Pokemon isn't one of her dad's, but was caught on his trip to the Safari Zone (VAR_BIRCH_SAFARI_TRIP_STATE)
+Route103_EventScript_MayLetsBattleSafariStarter::
+	msgbox Route103_Text_MayLetsBattleSafariStarter, MSGBOX_DEFAULT
+	return
 
 Route103_EventScript_RivalBrendan::
 	msgbox Route103_Text_BrendanRoute103Pokemon, MSGBOX_DEFAULT
@@ -81,12 +91,21 @@ Route103_EventScript_RivalBrendan::
 	applywaitmovement LOCALID_ROUTE103_RIVAL, Common_Movement_FacePlayer
 	applywaitmovement LOCALID_ROUTE103_RIVAL, Common_Movement_ExclamationMark
 	applywaitmovement LOCALID_ROUTE103_RIVAL, Common_Movement_Delay48
-	msgbox Route103_Text_BrendanLetsBattle, MSGBOX_DEFAULT
+	call_if_ne VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_DONE, Route103_EventScript_BrendanLetsBattle
+	call_if_eq VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_DONE, Route103_EventScript_BrendanLetsBattleSafariStarter
 	switch VAR_STARTER_MON
 	case 0, Route103_EventScript_StartBrendanBattleTreecko
 	case 1, Route103_EventScript_StartBrendanBattleTorchic
 	case 2, Route103_EventScript_StartBrendanBattleMudkip
 	end
+
+Route103_EventScript_BrendanLetsBattle::
+	msgbox Route103_Text_BrendanLetsBattle, MSGBOX_DEFAULT
+	return
+
+Route103_EventScript_BrendanLetsBattleSafariStarter::
+	msgbox Route103_Text_BrendanLetsBattleSafariStarter, MSGBOX_DEFAULT
+	return
 
 Route103_EventScript_StartMayBattleTreecko::
 	trainerbattle_no_intro TRAINER_MAY_ROUTE_103_TREECKO, Route103_Text_MayDefeated
@@ -431,6 +450,15 @@ Route103_Text_MayLetsBattle:
 	.string "I'll give you a taste of what being\n"
 	.string "a TRAINER is like.$"
 
+Route103_Text_MayLetsBattleSafariStarter:
+	.string "Oh, hi, {PLAYER}{KUN}!\p"
+	.string "…Oh, I see, that's the POKéMON you\n"
+	.string "caught on your trip with my dad.\p"
+	.string "Since we're here, let's have a quick\n"
+	.string "battle!\p"
+	.string "I'll give you a taste of what being\n"
+	.string "a TRAINER is like.$"
+
 Route103_Text_MayDefeated:
 	.string "Wow! That's great!\n"
 	.string "{PLAYER}{KUN}, you're pretty good!$"
@@ -452,6 +480,15 @@ Route103_Text_BrendanRoute103Pokemon:
 Route103_Text_BrendanLetsBattle:
 	.string "Hey, it's {PLAYER}!\p"
 	.string "…Oh, yeah, Dad gave you a POKéMON.\p"
+	.string "Since we're here, how about a little\n"
+	.string "battle?\p"
+	.string "I'll teach you what being a TRAINER's\n"
+	.string "about!$"
+
+Route103_Text_BrendanLetsBattleSafariStarter:
+	.string "Hey, it's {PLAYER}!\p"
+	.string "…Oh, yeah, Dad took you to catch\n"
+	.string "a POKéMON at the SAFARI ZONE.\p"
 	.string "Since we're here, how about a little\n"
 	.string "battle?\p"
 	.string "I'll teach you what being a TRAINER's\n"

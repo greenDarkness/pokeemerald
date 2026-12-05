@@ -3,6 +3,7 @@
 
 void ClearRoamerData(void);
 void ClearRoamerLocationData(void);
+void ClearRoamerLocationHistory(void);
 void InitRoamer(void);
 void InitBeastRoamers(void);
 void UpdateLocationHistoryForRoamer(void);

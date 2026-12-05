@@ -6,12 +6,18 @@
 .equ FLAG_HIDE_SPRITES_NIGHT_AND_MORNING,	FLAG_TEMP_D
 .equ FLAG_HIDE_SPRITES_MORNING_AND_DAY,   	FLAG_TEMP_E
 .equ FLAG_HIDE_SPRITES_DAY_AND_NIGHT,   	FLAG_TEMP_F
+@ Set while the twin stands guard at the way to Route 101, at (7, 2)
+.equ FLAG_TWIN_GUARDS_ROUTE,				FLAG_TEMP_5
 
 	@ State descriptions for VAR_LITTLEROOT_TOWN_STATE
 	@ 1: Met Rival
 	@ 2: Saving Birch
 	@ 3: Received Pokedex
 	@ 4: Received Running Shoes
+
+	@ VAR_BIRCH_SAFARI_TRIP_STATE (BIRCH_SAFARI_TRIP_*): without a starter by the second day,
+	@ the player can't save Birch any more. The twin keeps Route 101 closed, and Birch, who
+	@ gave his starters away, takes the player from his lab to the Safari Zone to catch one.
 
 	@ State descriptions for VAR_LITTLEROOT_INTRO_STATE
 	@ 1: In truck male
@@ -69,12 +75,14 @@ LittlerootTown_OnFrame:
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 1, LittlerootTown_EventScript_StepOffTruckMale
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 2, LittlerootTown_EventScript_StepOffTruckFemale
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 1, LittlerootTown_EventScript_BeginDexUpgradeScene
+	map_script_2 VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_LEAVING_LAB, LittlerootTown_EventScript_BirchFliesPlayerToSafariZone
 	.2byte 0
 
 LittlerootTown_OnWarp:
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 1, LittlerootTown_EventScript_HidePlayerOnTruck
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 2, LittlerootTown_EventScript_HidePlayerOnTruck
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 1, LittlerootTown_EventScript_SetRivalBirchPosForDexUpgrade
+	map_script_2 VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_LEAVING_LAB, LittlerootTown_EventScript_SetBirchPosForSafariTrip
 	.2byte 0
 
 LittlerootTown_EventScript_ShowPokemon::
@@ -148,6 +156,7 @@ LittlerootTown_EventScript_MoveMomToMaysDoor::
 
 LittlerootTown_EventScript_SetTwinPos::
 	goto_if_eq VAR_LITTLEROOT_TOWN_STATE, 0, LittlerootTown_EventScript_SetTwinGuardingRoutePos
+	goto_if_ge VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_STARTERS_GONE, LittlerootTown_EventScript_SetTwinGuardingRoutePos
 	setobjectxyperm LOCALID_LITTLEROOT_TWIN, 10, 1
 	setobjectmovementtype LOCALID_LITTLEROOT_TWIN, MOVEMENT_TYPE_FACE_UP
 	return
@@ -155,6 +164,7 @@ LittlerootTown_EventScript_SetTwinPos::
 LittlerootTown_EventScript_SetTwinGuardingRoutePos::
 	setobjectxyperm LOCALID_LITTLEROOT_TWIN, 7, 2
 	setobjectmovementtype LOCALID_LITTLEROOT_TWIN, MOVEMENT_TYPE_FACE_DOWN
+	setflag FLAG_TWIN_GUARDS_ROUTE
 	return
 
 LittlerootTown_EventScript_SetMomStandingInFrontOfDoorPos::
@@ -325,8 +335,14 @@ LittlerootTown_EventScript_Twin::
 	faceplayer
 	goto_if_set FLAG_ADVENTURE_STARTED, LittlerootTown_EventScript_DaycareGirl
 	goto_if_set FLAG_RESCUED_BIRCH, LittlerootTown_EventScript_DaycareGirl
+	goto_if_eq VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_STARTERS_GONE, LittlerootTown_EventScript_TwinBirchIsLookingForYou
 	goto_if_ne VAR_LITTLEROOT_TOWN_STATE, 0, LittlerootTown_EventScript_GoSaveBirch
 	msgbox LittlerootTown_Text_IfYouGoInGrassPokemonWillJumpOut, MSGBOX_DEFAULT
+	release
+	end
+
+LittlerootTown_EventScript_TwinBirchIsLookingForYou::
+	msgbox LittlerootTown_Text_TwinBirchIsLookingForYou, MSGBOX_DEFAULT
 	release
 	end
 
@@ -519,6 +535,69 @@ LittlerootTown_EventScript_GoSaveBirchTrigger::
 	applywaitmovement LOCALID_LITTLEROOT_TWIN, Common_Movement_FaceOriginalDirection
 	setvar VAR_LITTLEROOT_TOWN_STATE, 2
 	releaseall
+	end
+
+@ From the second day on the twin lets no player without a Pokemon onto Route 101, whether or
+@ not she asked them to go and look before: Birch is back in his lab, and looking for the
+@ player (VAR_BIRCH_SAFARI_TRIP_STATE)
+LittlerootTown_EventScript_StartersGoneTriggerLeft::
+	lockall
+	applywaitmovement LOCALID_LITTLEROOT_TWIN, LittlerootTown_Movement_TwinApproachPlayerLeft
+	call LittlerootTown_EventScript_BirchIsLookingForYou
+	applywaitmovement LOCALID_LITTLEROOT_TWIN, LittlerootTown_Movement_TwinReturnLeft
+	releaseall
+	end
+
+LittlerootTown_EventScript_StartersGoneTriggerRight::
+	lockall
+	goto_if_unset FLAG_TWIN_GUARDS_ROUTE, LittlerootTown_EventScript_StartersGoneTriggerBesideTwin
+	applywaitmovement LOCALID_LITTLEROOT_TWIN, LittlerootTown_Movement_TwinApproachPlayerRight
+	call LittlerootTown_EventScript_BirchIsLookingForYou
+	applywaitmovement LOCALID_LITTLEROOT_TWIN, LittlerootTown_Movement_TwinReturnRight
+	releaseall
+	end
+
+LittlerootTown_EventScript_BirchIsLookingForYou::
+	msgbox LittlerootTown_Text_YouCantGoOutThere, MSGBOX_DEFAULT
+	closemessage
+	applymovement LOCALID_LITTLEROOT_TWIN, LittlerootTown_Movement_TwinPushPlayerFromRoute
+	applymovement LOCALID_PLAYER, LittlerootTown_Movement_PushPlayerBackFromRoute
+	waitmovement 0
+	msgbox LittlerootTown_Text_BirchIsLookingForYou, MSGBOX_DEFAULT
+	closemessage
+	return
+
+@ The day changed with the player in town: the twin still stands next to the way out, at (10, 1),
+@ where she listened to the cries from Route 101
+LittlerootTown_EventScript_StartersGoneTriggerBesideTwin::
+	applywaitmovement LOCALID_LITTLEROOT_TWIN, Common_Movement_WalkInPlaceFasterRight
+	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterLeft
+	msgbox LittlerootTown_Text_YouCantGoOutThere, MSGBOX_DEFAULT
+	closemessage
+	applywaitmovement LOCALID_PLAYER, LittlerootTown_Movement_PushPlayerBackFromRoute
+	msgbox LittlerootTown_Text_BirchIsLookingForYou, MSGBOX_DEFAULT
+	closemessage
+	applywaitmovement LOCALID_LITTLEROOT_TWIN, Common_Movement_FaceOriginalDirection
+	releaseall
+	end
+
+@ The player followed Birch out of his lab, and stands in front of its door
+LittlerootTown_EventScript_SetBirchPosForSafariTrip::
+	addobject LOCALID_LITTLEROOT_BIRCH
+	setobjectxy LOCALID_LITTLEROOT_BIRCH, 7, 18
+	turnobject LOCALID_LITTLEROOT_BIRCH, DIR_NORTH
+	end
+
+LittlerootTown_EventScript_BirchFliesPlayerToSafariZone::
+	lockall
+	msgbox LittlerootTown_Text_BirchWellFlyThere, MSGBOX_DEFAULT
+	closemessage
+	delay 30
+	setvar VAR_BIRCH_SAFARI_TRIP_STATE, BIRCH_SAFARI_TRIP_ARRIVING
+	setwarp MAP_ROUTE121_SAFARI_ZONE_ENTRANCE, 14, 12
+	@ His one Pokemon picks up the both of them
+	setvar VAR_0x8004, LOCALID_LITTLEROOT_BIRCH
+	special FlyPlayerToWarpDestination
 	end
 
 LittlerootTown_EventScript_TownSign::
@@ -1078,6 +1157,37 @@ LittlerootTown_Text_CanYouGoSeeWhatsHappening:
 LittlerootTown_Text_YouSavedBirch:
 	.string "You saved PROF. BIRCH!\n"
 	.string "I'm so glad!$"
+
+LittlerootTown_Text_YouCantGoOutThere:
+	.string "Um, um, um!\p"
+	.string "You can't go out there!\n"
+	.string "Wild POKéMON will jump out at you!$"
+
+LittlerootTown_Text_BirchIsLookingForYou:
+	.string "It's dangerous if you don't have\n"
+	.string "your own POKéMON.\p"
+	.string "And, um, PROF. BIRCH is looking\n"
+	.string "for you!\p"
+	.string "He came by here and asked me if I'd\n"
+	.string "seen you. He looked really worried!\p"
+	.string "He's waiting in his LAB right now.\n"
+	.string "You should go see him!$"
+
+LittlerootTown_Text_TwinBirchIsLookingForYou:
+	.string "Um, hi!\p"
+	.string "PROF. BIRCH is looking for you!\p"
+	.string "He came by here and asked me if I'd\n"
+	.string "seen you. He looked really worried!\p"
+	.string "He's waiting in his LAB right now.\n"
+	.string "You should go see him!$"
+
+LittlerootTown_Text_BirchWellFlyThere:
+	.string "PROF. BIRCH: All right, {PLAYER}{KUN}!\p"
+	.string "The place I have in mind is much too\n"
+	.string "far to walk, so we're going to FLY!\p"
+	.string "Don't worry, my POKéMON is strong\n"
+	.string "enough to carry the both of us.\p"
+	.string "Just hold on tight!$"
 
 LittlerootTown_Text_GoodLuckCatchingPokemon:
 	.string "Are you going to catch POKéMON?\n"

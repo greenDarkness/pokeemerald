@@ -11,6 +11,7 @@
 #include "overworld.h"
 #include "pokemon.h"
 #include "rtc.h"
+#include "safari_zone.h"
 #include "time_events.h"
 #include "tv.h"
 #include "wallclock.h"
@@ -63,6 +64,7 @@ static void UpdatePerDay(struct Time *localTime)
         SetShoalItemFlag(daysSince);
         SetRandomLotteryNumber(daysSince);
         UpdateHiddenGrottosPerDay();
+        TryStartBirchSafariTrip();
         *days = localTime->days;
     }
 }

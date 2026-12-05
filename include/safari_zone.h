@@ -10,6 +10,12 @@ void ResetSafariZoneFlag(void);
 void EnterSafariMode(void);
 void ExitSafariMode(void);
 
+void TryStartBirchSafariTrip(void);
+bool32 IsBirchSafariTrip(void);
+void EnterBirchSafariTrip(void);
+void SetBirchSafariTripMon(struct Pokemon *mon);
+void ForgetBirchSafariTrip(void);
+
 bool8 SafariZoneTakeStep(void);
 void SafariZoneRetirePrompt(void);
 

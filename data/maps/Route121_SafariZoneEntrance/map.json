@@ -41,6 +41,7 @@
       "flag": "0"
     },
     {
+      "local_id": "LOCALID_SAFARI_ENTRANCE_CLERK",
       "graphics_id": "OBJ_EVENT_GFX_CAMPER",
       "x": 8,
       "y": 2,
@@ -52,6 +53,20 @@
       "trainer_sight_or_berry_tree_id": "0",
       "script": "0x0",
       "flag": "0"
+    },
+    {
+      "local_id": "LOCALID_SAFARI_ENTRANCE_BIRCH",
+      "graphics_id": "OBJ_EVENT_GFX_PROF_BIRCH",
+      "x": 15,
+      "y": 12,
+      "elevation": 3,
+      "movement_type": "MOVEMENT_TYPE_FACE_UP",
+      "movement_range_x": 0,
+      "movement_range_y": 0,
+      "trainer_type": "TRAINER_TYPE_NONE",
+      "trainer_sight_or_berry_tree_id": "0",
+      "script": "Route121_SafariZoneEntrance_EventScript_Birch",
+      "flag": "FLAG_TEMP_5"
     }
   ],
   "warp_events": [
@@ -93,6 +108,24 @@
       "var": "VAR_TEMP_1",
       "var_value": "0",
       "script": "Route121_SafariZoneEntrance_EventScript_EntranceCounterTrigger"
+    },
+    {
+      "type": "trigger",
+      "x": 15,
+      "y": 12,
+      "elevation": 3,
+      "var": "VAR_BIRCH_SAFARI_TRIP_STATE",
+      "var_value": "4",
+      "script": "Route121_SafariZoneEntrance_EventScript_BirchDoorTrigger"
+    },
+    {
+      "type": "trigger",
+      "x": 13,
+      "y": 13,
+      "elevation": 3,
+      "var": "VAR_BIRCH_SAFARI_TRIP_STATE",
+      "var_value": "4",
+      "script": "Route121_SafariZoneEntrance_EventScript_BirchDoorTrigger"
     }
   ],
   "bg_events": [

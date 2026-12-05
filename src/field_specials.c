@@ -43,6 +43,7 @@
 #include "rayquaza_scene.h"
 #include "region_map.h"
 #include "rtc.h"
+#include "safari_zone.h"
 #include "script.h"
 #include "script_menu.h"
 #include "sound.h"
@@ -5750,6 +5751,10 @@ void TakeNap(void)
         RtcCalcLocalTimeOffset(days, hours, 0, 0);
     } while (GetTimeOfDayForHour(hours) == timeOfDay);
     DoTimeBasedEvents();
+    // Waking up from a night's sleep is a new day for Prof. Birch's starters, even if the
+    // night was already past midnight
+    if (timeOfDay == TIME_OF_DAY_NIGHT)
+        TryStartBirchSafariTrip();
 }
 
 // Returns a deterministic TM index in [0, NUM_TMS_FOR_BOY) based on the
