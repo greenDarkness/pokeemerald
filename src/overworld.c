@@ -28,6 +28,7 @@
 #include "fldeff.h"
 #include "gpu_regs.h"
 #include "heal_location.h"
+#include "hide_and_seek.h"
 #include "hidden_grotto.h"
 #include "io_reg.h"
 #include "link.h"
@@ -629,7 +630,12 @@ void LoadSaveblockObjEventScripts(void)
     s32 i;
 
     for (i = 0; i < OBJECT_EVENT_TEMPLATES_COUNT; i++)
+    {
+        // An object added to the map after the game was saved has no template in the save yet
+        if (i < gMapHeader.events->objectEventCount && savObjTemplates[i].localId != mapHeaderObjTemplates[i].localId)
+            savObjTemplates[i] = mapHeaderObjTemplates[i];
         savObjTemplates[i].script = mapHeaderObjTemplates[i].script;
+    }
 }
 
 void SetObjEventTemplateCoords(u8 localId, s16 x, s16 y)
@@ -953,6 +959,7 @@ void LoadMapFromCameraTransition(u8 mapGroup, u8 mapNum)
     SetDefaultFlashLevel();
     Overworld_ClearSavedMusic();
     CatcherBoy_OnMapTransition();
+    HideAndSeek_OnMapTransition();
     RunOnTransitionMapScript();
 
     // Transition map music after loading map data and running scripts.
@@ -1010,6 +1017,7 @@ static void LoadMapFromWarp(bool32 a1)
     SetDefaultFlashLevel();
     Overworld_ClearSavedMusic();
     CatcherBoy_OnMapTransition();
+    HideAndSeek_OnMapTransition();
     RunOnTransitionMapScript();
     UpdateLocationHistoryForRoamer();
     RoamerMoveToOtherLocationSet();
@@ -2170,7 +2178,10 @@ void CB2_ContinueSavedGame(void)
     if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
         LoadBattlePyramidFloorObjectEventScripts();
     else
+    {
         LoadSaveblockObjEventScripts();
+        HideAndSeek_OnMapTransition();
+    }
 
     UnfreezeObjectEvents();
     DoTimeBasedEvents();

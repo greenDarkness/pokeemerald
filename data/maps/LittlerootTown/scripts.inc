@@ -326,8 +326,67 @@ LittlerootTown_EventScript_FatMan::
 	msgbox LittlerootTown_Text_CanUsePCToStoreItems, MSGBOX_NPC
 	end
 
+@ After his talk about Birch, the boy asks the player to play hide-and-seek. He doesn't say his
+@ Kecleon is the one hiding until the player talks to him during the game
+@ (data/scripts/hide_and_seek.inc, src/hide_and_seek.c)
 LittlerootTown_EventScript_Boy::
-	msgbox LittlerootTown_Text_BirchSpendsDaysInLab, MSGBOX_NPC
+	lock
+	faceplayer
+	goto_if_eq VAR_HIDE_AND_SEEK_STATE, HIDE_AND_SEEK_HIDING, LittlerootTown_EventScript_BoyIsNotHiding
+	goto_if_eq VAR_HIDE_AND_SEEK_STATE, HIDE_AND_SEEK_FOUND, LittlerootTown_EventScript_BoyGivePrize
+	goto_if_eq VAR_HIDE_AND_SEEK_STATE, HIDE_AND_SEEK_LOST, LittlerootTown_EventScript_BoyKecleonWon
+	msgbox LittlerootTown_Text_BirchSpendsDaysInLab, MSGBOX_DEFAULT
+	msgbox LittlerootTown_Text_WantToPlayHideAndSeek, MSGBOX_YESNO
+	goto LittlerootTown_EventScript_BoyHideAndSeekAnswer
+	end
+
+LittlerootTown_EventScript_BoyKecleonWon::
+	msgbox LittlerootTown_Text_KecleonWonPlayAgain, MSGBOX_YESNO
+	goto LittlerootTown_EventScript_BoyHideAndSeekAnswer
+	end
+
+LittlerootTown_EventScript_BoyHideAndSeekAnswer::
+	goto_if_eq VAR_RESULT, NO, LittlerootTown_EventScript_BoyDeclineHideAndSeek
+	goto_if_set FLAG_DAILY_HIDE_AND_SEEK_KECLEON_RESTING, LittlerootTown_EventScript_BoyKecleonResting
+	msgbox LittlerootTown_Text_HideAndSeekRules, MSGBOX_DEFAULT
+	closemessage
+	fadescreen FADE_TO_BLACK
+	playse SE_BALL_OPEN
+	waitse
+	playmoncry SPECIES_KECLEON, CRY_MODE_NORMAL
+	waitmoncry
+	special HideAndSeek_Start
+	delay 30
+	fadescreen FADE_FROM_BLACK
+	msgbox LittlerootTown_Text_GoFindKecleon, MSGBOX_DEFAULT
+	release
+	end
+
+LittlerootTown_EventScript_BoyDeclineHideAndSeek::
+	msgbox LittlerootTown_Text_DeclineHideAndSeek, MSGBOX_DEFAULT
+	release
+	end
+
+LittlerootTown_EventScript_BoyIsNotHiding::
+	specialvar VAR_RESULT, HideAndSeek_GetStepsLeft
+	buffernumberstring STR_VAR_1, VAR_RESULT
+	msgbox LittlerootTown_Text_IWasntHiding, MSGBOX_DEFAULT
+	release
+	end
+
+LittlerootTown_EventScript_BoyGivePrize::
+	msgbox LittlerootTown_Text_YouFoundKecleon, MSGBOX_DEFAULT
+	specialvar VAR_0x8008, HideAndSeek_ChoosePrize
+	giveitem VAR_0x8008
+	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_ShowBagIsFull
+	setvar VAR_HIDE_AND_SEEK_STATE, HIDE_AND_SEEK_NONE
+	setflag FLAG_DAILY_HIDE_AND_SEEK_KECLEON_RESTING
+	release
+	end
+
+LittlerootTown_EventScript_BoyKecleonResting::
+	msgbox LittlerootTown_Text_KecleonIsResting, MSGBOX_DEFAULT
+	release
 	end
 
 LittlerootTown_EventScript_Twin::
@@ -1135,6 +1194,49 @@ LittlerootTown_Text_BirchSpendsDaysInLab:
 	.string "the wild to do more research…\p"
 	.string "When does PROF. BIRCH spend time\n"
 	.string "at home?$"
+
+LittlerootTown_Text_WantToPlayHideAndSeek:
+	.string "Hey, do you want to play\n"
+	.string "hide-and-seek?$"
+
+LittlerootTown_Text_KecleonWonPlayAgain:
+	.string "Ha ha! My KECLEON won that round!\p"
+	.string "Do you want to play hide-and-seek\n"
+	.string "again?$"
+
+LittlerootTown_Text_HideAndSeekRules:
+	.string "All right! Here are the rules.\p"
+	.string "No hiding outside of LITTLEROOT TOWN.\p"
+	.string "And if you can't find me in 500 steps,\n"
+	.string "I win!\p"
+	.string "OK! Close your eyes and count to 10!$"
+
+LittlerootTown_Text_GoFindKecleon:
+	.string "…8… 9… 10!\p"
+	.string "OK, you can open your eyes now!\n"
+	.string "Ready or not, start looking!$"
+
+LittlerootTown_Text_DeclineHideAndSeek:
+	.string "Aww… Let me know if you change\n"
+	.string "your mind!$"
+
+LittlerootTown_Text_IWasntHiding:
+	.string "Whoa! You found me!\p"
+	.string "…Ha ha, just kidding!\n"
+	.string "Did you think I'd be the one hiding?\p"
+	.string "It's my KECLEON you're looking for!\n"
+	.string "It's somewhere in LITTLEROOT TOWN.\p"
+	.string "You've got {STR_VAR_1} steps left!$"
+
+LittlerootTown_Text_YouFoundKecleon:
+	.string "Wow, you found my KECLEON!\n"
+	.string "Nobody ever finds it!\p"
+	.string "Here, this is your prize!$"
+
+LittlerootTown_Text_KecleonIsResting:
+	.string "Sorry, my KECLEON is all tuckered out.\n"
+	.string "It has to rest until tomorrow.\p"
+	.string "Come back and play again then!$"
 
 LittlerootTown_Text_IfYouGoInGrassPokemonWillJumpOut:
 	.string "Um, um, um!\p"

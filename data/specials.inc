@@ -653,3 +653,7 @@ gSpecials::
 	def_special HerbShop_EscortMove
 	def_special HerbShop_SetupGrottoEscort
 	def_special HerbShop_FinishGrottoEscort
+	def_special HideAndSeek_Start
+	def_special HideAndSeek_FoundKecleon
+	def_special HideAndSeek_GetStepsLeft
+	def_special HideAndSeek_ChoosePrize

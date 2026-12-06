@@ -237,6 +237,19 @@
       "trainer_sight_or_berry_tree_id": "0",
       "script": "LittlerootTown_BrendansHouse_2F_EventScript_DollBox",
       "flag": "FLAG_HIDE_BRENDANSHOUSE_DOLL"
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_KECLEON",
+      "x": 0,
+      "y": 7,
+      "elevation": 3,
+      "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+      "movement_range_x": 0,
+      "movement_range_y": 0,
+      "trainer_type": "TRAINER_TYPE_NONE",
+      "trainer_sight_or_berry_tree_id": "0",
+      "script": "HideAndSeek_EventScript_Kecleon",
+      "flag": "FLAG_HIDE_HIDE_AND_SEEK_KECLEON"
     }
   ],
   "warp_events": [
