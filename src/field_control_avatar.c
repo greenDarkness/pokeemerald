@@ -19,6 +19,7 @@
 #include "held_item_production.h"
 #include "fldeff_misc.h"
 #include "hidden_grotto.h"
+#include "hide_and_seek.h"
 #include "item.h"
 #include "item_menu.h"
 #include "link.h"
@@ -755,6 +756,8 @@ static bool8 TryStartStepCountScript(u16 metatileBehavior)
             ScriptContext_SetupScript(MossdeepCity_SpaceCenter_2F_EventScript_RivalRayquazaCall);
             return TRUE;
         }
+        if (HideAndSeek_TakeStep())
+            return TRUE;
     }
 
     if (SafariZoneTakeStep() == TRUE)

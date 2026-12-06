@@ -239,9 +239,9 @@
 #define VAR_LEAGUE_STATE                                 0x40DB
 #define VAR_ICE_PATH_STATE                               0x40DC
 #define VAR_GIFT_PICHU_SLOT                              0x40DD
-#define VAR_GIFT_UNUSED_1                                0x40DE // Var is written to, but never read
-#define VAR_GIFT_UNUSED_2                                0x40DF // Var is written to, but never read
-#define VAR_GIFT_UNUSED_3                                0x40E0 // Var is written to, but never read
+#define VAR_HIDE_AND_SEEK_STATE                          0x40DE // Hide-and-seek with the Littleroot boy's Kecleon (HIDE_AND_SEEK_*, see src/hide_and_seek.c). Was VAR_GIFT_UNUSED_1
+#define VAR_HIDE_AND_SEEK_SPOT                           0x40DF // Hide-and-seek: the entry of sHideAndSeekSpots the Kecleon hides on. Was VAR_GIFT_UNUSED_2
+#define VAR_HIDE_AND_SEEK_STEPS                          0x40E0 // Hide-and-seek: the steps the player took looking for it. Was VAR_GIFT_UNUSED_3
 #define VAR_LAVARIDGE_HERB_SHOP_STATE                    0x40E1 // Lavaridge Herb Shop: how many of the owner's missions are done, and how far an escort has come (src/herb_shop.c). Was VAR_GIFT_UNUSED_4
 #define VAR_PETALBURG_HERB_SHOP_STATE                    0x40E2 // Petalburg Herb Shop: the same. Was VAR_GIFT_UNUSED_5
 #define VAR_BIRCH_SAFARI_TRIP_STATE                      0x40E3 // Birch's trip to the Safari Zone for a starter (BIRCH_SAFARI_TRIP_*, see src/safari_zone.c). Was VAR_GIFT_UNUSED_6

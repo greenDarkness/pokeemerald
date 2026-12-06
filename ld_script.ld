@@ -178,6 +178,7 @@ SECTIONS {
         src/hidden_grotto.o(.text);
         src/herb_shop.o(.text);
         src/catcher_boy.o(.text);
+        src/hide_and_seek.o(.text);
         src/tv.o(.text);
         src/contest_util.o(.text);
         src/script_pokemon_util.o(.text);
@@ -564,6 +565,7 @@ SECTIONS {
         src/hidden_grotto.o(.rodata);
         src/herb_shop.o(.rodata);
         src/catcher_boy.o(.rodata);
+        src/hide_and_seek.o(.rodata);
         src/tv.o(.rodata);
         src/contest_util.o(.rodata);
         src/script_pokemon_util.o(.rodata);

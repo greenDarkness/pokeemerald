@@ -15,7 +15,7 @@
 #define FLAG_TEMP_4      (TEMP_FLAGS_START + 0x4)
 #define FLAG_TEMP_5      (TEMP_FLAGS_START + 0x5)  // Unused Flag
 #define FLAG_TEMP_6      (TEMP_FLAGS_START + 0x6)  // Unused Flag
-#define FLAG_TEMP_7      (TEMP_FLAGS_START + 0x7)  // Unused Flag
+#define FLAG_TEMP_7      (TEMP_FLAGS_START + 0x7)  // FLAG_HIDE_HIDE_AND_SEEK_KECLEON on Littleroot Town and its buildings
 #define FLAG_TEMP_8      (TEMP_FLAGS_START + 0x8)  // FLAG_HIDE_CATCHER_BOY on the Catcher Boy's routes
 #define FLAG_TEMP_9      (TEMP_FLAGS_START + 0x9)  // FLAG_HIDE_HERB_SHOP_ESCORT on the routes with a Hidden Grotto
 #define FLAG_TEMP_A      (TEMP_FLAGS_START + 0xA)  // TIMED NPC FLAG
@@ -50,6 +50,10 @@
 // Hides the Catcher Boy on his routes (src/data/catcher_boy.h) but the one he is on this week.
 // Set by CatcherBoy_OnMapTransition as the route is entered.
 #define FLAG_HIDE_CATCHER_BOY       FLAG_TEMP_8
+
+// Hides the Littleroot boy's Kecleon on the maps it can play hide-and-seek on
+// (src/data/hide_and_seek.h) unless it is hiding there. Set by HideAndSeek_OnMapTransition.
+#define FLAG_HIDE_HIDE_AND_SEEK_KECLEON FLAG_TEMP_7
 
 #define FLAG_SYS_EXP_ALL_ENABLED                    0x20 // EXP All is enabled (party-wide exp sharing)
 #define FLAG_DAYCARE_GIRL_HAS_EGG                   0x21 // Daycare granddaughter has an egg available
@@ -2029,7 +2033,7 @@
 #define FLAG_UNUSED_0x95D                           (DAILY_FLAGS_START + 0x3D) // Might be used
 #define FLAG_UNUSED_0x95E                           (DAILY_FLAGS_START + 0x3E) // Might be used
 #define FLAG_UNUSED_0x95F                           (DAILY_FLAGS_START + 0x3F) // Might be used
-#define FLAG_UNUSED_0x960                           (DAILY_FLAGS_START + 0x40) // Unused Flag
+#define FLAG_DAILY_HIDE_AND_SEEK_KECLEON_RESTING    (DAILY_FLAGS_START + 0x40) // FLAG_UNUSED_0x960; the Littleroot boy's Kecleon was found at hide-and-seek today
 #define FLAG_UNUSED_0x961                           (DAILY_FLAGS_START + 0x41) // Unused Flag
 #define FLAG_UNUSED_0x962                           (DAILY_FLAGS_START + 0x42) // Unused Flag
 #define FLAG_UNUSED_0x963                           (DAILY_FLAGS_START + 0x43) // Unused Flag
