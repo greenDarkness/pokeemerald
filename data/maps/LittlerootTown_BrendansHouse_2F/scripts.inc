@@ -259,8 +259,31 @@ PlayersHouse_2F_EventScript_Notebook::
 	msgbox PlayersHouse_2F_Text_Notebook, MSGBOX_SIGN
 	end
 
-PlayersHouse_2F_EventScript_GameCube::
-	msgbox PlayersHouse_2F_Text_ItsAGameCube, MSGBOX_SIGN
+LittlerootTown_BrendansHouse_2F_EventScript_GameCube::
+	lockall
+	checkplayergender
+	goto_if_eq VAR_RESULT, MALE, PlayersHouse_2F_EventScript_PlayGameCube
+	goto PlayersHouse_2F_EventScript_RivalsGameCube
+	end
+
+@ The rival's console only gets a look
+PlayersHouse_2F_EventScript_RivalsGameCube::
+	msgbox PlayersHouse_2F_Text_ItsAGameCube, MSGBOX_DEFAULT
+	releaseall
+	end
+
+@ The player's own has a boxing game in it (src/boxing.c)
+PlayersHouse_2F_EventScript_PlayGameCube::
+	msgbox PlayersHouse_2F_Text_ItsAGameCube, MSGBOX_DEFAULT
+	msgbox PlayersHouse_2F_Text_PlayPunchOut, MSGBOX_YESNO
+	goto_if_eq VAR_RESULT, NO, PlayersHouse_2F_EventScript_LeaveGameCube
+	fadescreen FADE_TO_BLACK
+	special StartBoxingGame
+	releaseall
+	end
+
+PlayersHouse_2F_EventScript_LeaveGameCube::
+	releaseall
 	end
 
 LittlerootTown_BrendansHouse_2F_EventScript_HideDollBox::
@@ -454,3 +477,8 @@ PlayersHouse_2F_Text_ItsAGameCube:
 	.string "It's a Nintendo GameCube.\p"
 	.string "A Game Boy Advance is connected to\n"
 	.string "serve as the Controller.$"
+
+PlayersHouse_2F_Text_PlayPunchOut:
+	.string "MACHAMP's PUNCH-OUT!! is in\n"
+	.string "the disc tray.\p"
+	.string "Play it?$"

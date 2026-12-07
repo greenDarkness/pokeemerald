@@ -63,3 +63,4 @@ agbcc/
 /tech/lighting/.head/
 /tech/**/__pycache__/
 .porydaw/
+*.pdf

@@ -700,6 +700,31 @@
 #define MUS_RG_SLOW_PALLET_NIGHT    757
 // NIGHT_MUSIC_END
 
+// BOXING_MUSIC_BEGIN: the boxing game's music (src/boxing.c), Punch-Out!!'s (made by tech/boxing_music.py)
+#define MUS_BOXING_END              758 // The ending: the title's march three times over, and its last bars
+#define MUS_BOXING_SHORT_INTRO      759 // The last third of the title's march
+#define MUS_BOXING_ATTRACT          760 // The title's march (the NES plays it once, with the demo)
+#define MUS_BOXING_NEWSPAPER        761 // The newspaper's front page
+#define MUS_BOXING_CIRCUIT_CHAMP    762 // A circuit's title is won
+#define MUS_BOXING_FIGHT_WIN        763 // A fight is won
+#define MUS_BOXING_FIGHT_LOSS       764 // A fight is lost
+#define MUS_BOXING_TITLE_BOUT       765 // Before a title bout
+#define MUS_BOXING_GAME_OVER        766 // The game is over
+#define MUS_BOXING_PRE_FIGHT        767 // Before a fight
+#define MUS_BOXING_INTRO            768 // The title's march twice over, and its last bars
+#define MUS_BOXING_DREAM_FIGHT      769 // Before the last fight
+#define MUS_BOXING_VON_KAISER       770 // Von Kaiser's and Super Macho Man's: the Ride of the Valkyries
+#define MUS_BOXING_GLASS_JOE        771 // Glass Joe's: La Marseillaise
+#define MUS_BOXING_DON_FLAMENCO     772 // Don Flamenco's: Carmen
+#define MUS_BOXING_KING_HIPPO       773 // King Hippo's
+#define MUS_BOXING_SODA_POPINSKI    774 // Soda Popinski's: the Song of the Volga Boatmen
+#define MUS_BOXING_PISTON_HONDA     775 // Piston Honda's: Sakura Sakura
+#define MUS_BOXING_TRAINING         776 // The training, on the bike
+#define MUS_BOXING_OPP_DOWN         777 // The opponent is down
+#define MUS_BOXING_PLAYER_DOWN      778 // The player is down (Little Mac, on the NES)
+#define MUS_BOXING_FIGHT            779 // The fight
+// BOXING_MUSIC_END
+
 
 #define MUS_ROUTE118                0x7FFF  // Map is split into 2 music sections. controlled by GetCurrLocationDefaultMusic().
 

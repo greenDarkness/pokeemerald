@@ -771,6 +771,30 @@ gSongTable::
 	song mus_rg_trainer_tower_night, MUSIC_PLAYER_BGM, 0
 	song mus_rg_slow_pallet_night, MUSIC_PLAYER_BGM, 0
 @ NIGHT_MUSIC_END
+@ BOXING_MUSIC_BEGIN: the boxing game's music (made by tech/boxing_music.py)
+	song mus_boxing_end, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_short_intro, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_attract, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_newspaper, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_circuit_champ, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_fight_win, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_fight_loss, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_title_bout, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_game_over, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_pre_fight, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_intro, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_dream_fight, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_von_kaiser, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_glass_joe, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_don_flamenco, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_king_hippo, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_soda_popinski, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_piston_honda, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_training, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_opp_down, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_player_down, MUSIC_PLAYER_BGM, 0
+	song mus_boxing_fight, MUSIC_PLAYER_BGM, 0
+@ BOXING_MUSIC_END
 
 	.align 2
 dummy_song_header:

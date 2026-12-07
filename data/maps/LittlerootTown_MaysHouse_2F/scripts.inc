@@ -284,6 +284,13 @@ LittlerootTown_MaysHouse_2F_EventScript_CheckRivalsPC::
 	releaseall
 	end
 
+LittlerootTown_MaysHouse_2F_EventScript_GameCube::
+	lockall
+	checkplayergender
+	goto_if_eq VAR_RESULT, FEMALE, PlayersHouse_2F_EventScript_PlayGameCube
+	goto PlayersHouse_2F_EventScript_RivalsGameCube
+	end
+
 LittlerootTown_MaysHouse_2F_EventScript_CheckPlayersPC::
 	setvar VAR_0x8004, PC_LOCATION_MAYS_HOUSE
 	special DoPCTurnOnEffect

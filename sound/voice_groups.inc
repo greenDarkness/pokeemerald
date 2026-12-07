@@ -268,3 +268,7 @@
 
 
 @ HGSS Voicegroups (ported from Heart-n-Soul)
+
+@ BOXING_MUSIC_BEGIN: the boxing game's music (made by tech/boxing_music.py)
+.include "sound/voicegroups/boxing.inc"
+@ BOXING_MUSIC_END

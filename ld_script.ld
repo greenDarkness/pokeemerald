@@ -1403,6 +1403,30 @@ SECTIONS {
         sound/songs/midi/mus_rg_trainer_tower_night.o(.rodata);
         sound/songs/midi/mus_rg_slow_pallet_night.o(.rodata);
         /* NIGHT_MUSIC_END */
+        /* BOXING_MUSIC_BEGIN: the boxing game's music (made by tech/boxing_music.py) */
+        sound/songs/midi/mus_boxing_end.o(.rodata);
+        sound/songs/midi/mus_boxing_short_intro.o(.rodata);
+        sound/songs/midi/mus_boxing_attract.o(.rodata);
+        sound/songs/midi/mus_boxing_newspaper.o(.rodata);
+        sound/songs/midi/mus_boxing_circuit_champ.o(.rodata);
+        sound/songs/midi/mus_boxing_fight_win.o(.rodata);
+        sound/songs/midi/mus_boxing_fight_loss.o(.rodata);
+        sound/songs/midi/mus_boxing_title_bout.o(.rodata);
+        sound/songs/midi/mus_boxing_game_over.o(.rodata);
+        sound/songs/midi/mus_boxing_pre_fight.o(.rodata);
+        sound/songs/midi/mus_boxing_intro.o(.rodata);
+        sound/songs/midi/mus_boxing_dream_fight.o(.rodata);
+        sound/songs/midi/mus_boxing_von_kaiser.o(.rodata);
+        sound/songs/midi/mus_boxing_glass_joe.o(.rodata);
+        sound/songs/midi/mus_boxing_don_flamenco.o(.rodata);
+        sound/songs/midi/mus_boxing_king_hippo.o(.rodata);
+        sound/songs/midi/mus_boxing_soda_popinski.o(.rodata);
+        sound/songs/midi/mus_boxing_piston_honda.o(.rodata);
+        sound/songs/midi/mus_boxing_training.o(.rodata);
+        sound/songs/midi/mus_boxing_opp_down.o(.rodata);
+        sound/songs/midi/mus_boxing_player_down.o(.rodata);
+        sound/songs/midi/mus_boxing_fight.o(.rodata);
+        /* BOXING_MUSIC_END */
     } > ROM =0
 
     lib_rodata :

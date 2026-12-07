@@ -657,3 +657,4 @@ gSpecials::
 	def_special HideAndSeek_FoundKecleon
 	def_special HideAndSeek_GetStepsLeft
 	def_special HideAndSeek_ChoosePrize
+	def_special StartBoxingGame, waitstate=1
