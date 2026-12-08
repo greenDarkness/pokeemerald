@@ -420,7 +420,7 @@ def find_save(explicit):
     saves = sorted(glob.glob(os.path.join(ROOT, '*.sav')))
     if not saves:
         sys.exit(f'No .sav file found in {ROOT}')
-    preferred = os.path.join(ROOT, 'pokeemerald.sav')
+    preferred = os.path.join(ROOT, 'pokeages.sav')
     if len(saves) > 1 and preferred not in saves:
         print('  Several save files found; using the most recently modified one (pass --save to choose).')
     if preferred in saves:

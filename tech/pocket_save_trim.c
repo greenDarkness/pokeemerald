@@ -5,11 +5,11 @@
  * The core only accepts saves that are exactly a real cartridge save size. mGBA and other
  * emulators append RTC data to the .sav (e.g. 131072 + 16 bytes for Emerald). This cuts the
  * file back to the largest valid GBA save size; the game data is untouched and the save still
- * loads in mGBA. Every checked save (before trimming) is copied to BACKUP_DIR under its own
- * name, overwriting any older copy there.
+ * loads in mGBA. Trimming keeps the file's modified time so it doesn't look newer than it is.
  *
- * Afterwards it syncs BAK_SAVE and PROJECT_SAVE (the newer one overwrites the older one) and
- * copies ROM_SOURCE into ROM_DEST_DIR, overwriting any copy already there.
+ * Before trimming it syncs POCKET_SAVE and PROJECT_SAVE: the newer one overwrites the older
+ * one, and the older one is first copied to BACKUP_SAVE (overwriting any copy there). Afterwards
+ * it copies ROM_SOURCE into ROM_DEST_DIR, overwriting any copy already there.
  *
  * Use: drag .sav files (or folders) onto the exe, or double-click it to trim every .sav in the
  * exe's own folder.
@@ -27,9 +27,12 @@ static const LONGLONG sValidSizes[] = { 512, 8192, 32768, 65536, 131072 };
 #define MGBA_RTC_SIZE 16
 
 #define BACKUP_DIR   L"D:\\projects\\bak"
-#define BAK_SAVE     BACKUP_DIR L"\\pokeemerald.sav"
-#define PROJECT_SAVE L"D:\\projects\\pokeemerald\\pokeemerald.sav"
-#define ROM_SOURCE   L"D:\\projects\\pokeemerald\\pokeemerald.gba"
+#define BACKUP_SAVE  BACKUP_DIR L"\\pokeages.sav"
+#define POCKET_SAVE  L"E:\\Saves\\gba\\common\\pokeages.sav"
+#define PROJECT_SAVE L"D:\\projects\\pokeemerald\\pokeages.sav"
+// FAT32 SD cards store modified times in 2-second steps
+#define SAME_TIME_TOLERANCE (2 * 10000000LL)
+#define ROM_SOURCE   L"D:\\projects\\pokeemerald\\pokeages.gba"
 #define ROM_DEST_DIR L"E:\\Assets\\gba\\common"
 
 static int sChecked, sTrimmed, sProblems;
@@ -87,33 +90,6 @@ static BOOL HasSavExtension(const wchar_t *path)
     return len >= 4 && _wcsicmp(path + len - 4, L".sav") == 0;
 }
 
-static BOOL SamePath(const wchar_t *a, const wchar_t *b)
-{
-    wchar_t fullA[MAX_PATH * 2], fullB[MAX_PATH * 2];
-    if (!GetFullPathNameW(a, MAX_PATH * 2, fullA, NULL) || !GetFullPathNameW(b, MAX_PATH * 2, fullB, NULL))
-        return FALSE;
-    return _wcsicmp(fullA, fullB) == 0;
-}
-
-static BOOL BackupSave(const wchar_t *path, const wchar_t *name)
-{
-    wchar_t backup[MAX_PATH * 2];
-
-    _snwprintf(backup, sizeof(backup) / sizeof(backup[0]), L"%ls\\%ls", BACKUP_DIR, name);
-    backup[sizeof(backup) / sizeof(backup[0]) - 1] = 0;
-    if (SamePath(path, backup))
-        return TRUE;
-
-    CreateDirectoryW(BACKUP_DIR, NULL);
-    if (!CopyFileW(path, backup, FALSE))
-    {
-        PrintError(L"can't write backup to " BACKUP_DIR L", left unchanged", name);
-        return FALSE;
-    }
-    Print(L"  BACKUP   %ls -> %ls\n", name, backup);
-    return TRUE;
-}
-
 static void TrimSave(const wchar_t *path)
 {
     const wchar_t *name = FileName(path);
@@ -153,9 +129,6 @@ static void TrimSave(const wchar_t *path)
         return;
     }
 
-    if (!BackupSave(path, name))
-        return;
-
     if (target.QuadPart == size.QuadPart)
     {
         Print(L"  ok       %ls (%lld bytes, nothing to trim)\n", name, size.QuadPart);
@@ -174,6 +147,8 @@ static void TrimSave(const wchar_t *path)
         CloseHandle(file);
         return;
     }
+    // Keep the original modified time so the newest-save sync isn't fooled by the trim
+    SetFileTime(file, NULL, NULL, &info.ftLastWriteTime);
     CloseHandle(file);
 
     Print(L"  TRIMMED  %ls: %lld -> %lld bytes (removed %lld bytes%ls)\n", name, size.QuadPart,
@@ -182,36 +157,73 @@ static void TrimSave(const wchar_t *path)
     sTrimmed++;
 }
 
+static LONGLONG FileTimeValue(const FILETIME *time)
+{
+    ULARGE_INTEGER value;
+    value.LowPart = time->dwLowDateTime;
+    value.HighPart = time->dwHighDateTime;
+    return (LONGLONG)value.QuadPart;
+}
+
+static BOOL BackupSave(const wchar_t *path)
+{
+    CreateDirectoryW(BACKUP_DIR, NULL);
+    if (!CopyFileW(path, BACKUP_SAVE, FALSE))
+    {
+        PrintError(L"can't write backup to " BACKUP_SAVE, path);
+        return FALSE;
+    }
+    Print(L"  BACKUP   %ls\n        -> %ls\n", path, BACKUP_SAVE);
+    return TRUE;
+}
+
 static void SyncNewestSave(void)
 {
-    WIN32_FILE_ATTRIBUTE_DATA bak, project;
-    BOOL hasBak = GetFileAttributesExW(BAK_SAVE, GetFileExInfoStandard, &bak);
+    WIN32_FILE_ATTRIBUTE_DATA pocket, project;
+    BOOL hasPocket = GetFileAttributesExW(POCKET_SAVE, GetFileExInfoStandard, &pocket);
     BOOL hasProject = GetFileAttributesExW(PROJECT_SAVE, GetFileExInfoStandard, &project);
     const wchar_t *newer, *older;
-    LONG cmp;
+    LONGLONG diff;
 
     Print(L"\nSyncing newest save:\n");
-    if (!hasBak && !hasProject)
+    if (!hasPocket || !hasProject)
     {
-        Print(L"  SKIPPED  neither %ls nor %ls exists\n", BAK_SAVE, PROJECT_SAVE);
-        return;
+        if (!hasPocket)
+            Print(L"  missing  %ls\n", POCKET_SAVE);
+        if (!hasProject)
+            Print(L"  missing  %ls\n", PROJECT_SAVE);
+        if (!hasPocket && !hasProject)
+        {
+            Print(L"  SKIPPED  no save to sync\n");
+            return;
+        }
     }
 
-    cmp = !hasProject ? 1 : !hasBak ? -1 : CompareFileTime(&bak.ftLastWriteTime, &project.ftLastWriteTime);
-    if (cmp == 0)
+    diff = !hasProject ? 1 : !hasPocket ? -1
+         : FileTimeValue(&pocket.ftLastWriteTime) - FileTimeValue(&project.ftLastWriteTime);
+    if (diff >= -SAME_TIME_TOLERANCE && diff <= SAME_TIME_TOLERANCE)
     {
+        BackupSave(POCKET_SAVE);
         Print(L"  ok       both saves have the same timestamp, nothing to copy\n");
         return;
     }
-    newer = cmp > 0 ? BAK_SAVE : PROJECT_SAVE;
-    older = cmp > 0 ? PROJECT_SAVE : BAK_SAVE;
+    newer = diff > 0 ? POCKET_SAVE : PROJECT_SAVE;
+    older = diff > 0 ? PROJECT_SAVE : POCKET_SAVE;
 
+    if (GetFileAttributesW(older) != INVALID_FILE_ATTRIBUTES && !BackupSave(older))
+    {
+        Print(L"  SKIPPED  older save left unchanged since it couldn't be backed up\n");
+        return;
+    }
     if (!CopyFileW(newer, older, FALSE))
     {
         PrintError(L"can't overwrite older save", older);
         return;
     }
     Print(L"  COPIED   %ls (newer)\n        -> %ls\n", newer, older);
+    // mGBA saves carry clock data the Pocket core rejects
+    if (diff < 0)
+        TrimSave(POCKET_SAVE);
 }
 
 static void CopyRom(void)

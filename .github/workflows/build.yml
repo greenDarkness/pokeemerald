@@ -39,7 +39,7 @@ jobs:
           git clone --depth 1 https://github.com/pret/agbcc
           cd agbcc
           ./build.sh
-          ./install.sh ../pokeemerald
+          ./install.sh "$GITHUB_WORKSPACE"
       - name: Build ROM
         run: |
           make

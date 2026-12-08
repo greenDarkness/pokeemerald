@@ -51,8 +51,8 @@ prefabs.json
 *.js
 agbcc/
 /*.zip
-/pokeemerald-*.png
-/pokeemerald_modern-*.png
+/pokeages-*.png
+/pokeages_modern-*.png
 /tech/color_variation_previews/*
 /tech/color_variation_suggestions/
 /tech/.color_variation_default

@@ -1,4 +1,4 @@
-# Pokémon Emerald
+# Pokémon Ages
 
 This started out as a quality of life hack for Pokemon Emerald. It has evolved into something more. The project is built from the pret decomilation of Pokemon Emerald linked below.
 
