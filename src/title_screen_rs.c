@@ -67,8 +67,9 @@ static const u32 sLogoBg_Sapphire[]       = INCGFX_U32("graphics/title_screen/rs
 static const u32 sLogoTilemap[]           = INCGFX_U32("graphics/title_screen/rs/title_bg_map.bin", ".lz");
 static const u16 sLogoPal_Ruby[]          = INCGFX_U16("graphics/title_screen/rs/logo_ruby.pal", ".gbapal");
 static const u16 sLogoPal_Sapphire[]      = INCGFX_U16("graphics/title_screen/rs/logo_sapphire.pal", ".gbapal");
-static const u32 sVersionTiles_Ruby[]     = INCGFX_U32("graphics/title_screen/rs/rubyversion.png", ".8bpp.lz");
-static const u32 sVersionTiles_Sapphire[] = INCGFX_U32("graphics/title_screen/rs/sapphireversion.png", ".8bpp.lz");
+// "AGES VERSION" in each logo's own colors.
+static const u32 sVersionTiles_Ruby[]     = INCGFX_U32("graphics/title_screen/rs/ages_version_ruby.png", ".8bpp.lz");
+static const u32 sVersionTiles_Sapphire[] = INCGFX_U32("graphics/title_screen/rs/ages_version_sapphire.png", ".8bpp.lz");
 static const u32 sPressStart_Gfx[]        = INCGFX_U32("graphics/title_screen/rs/press_start.png", ".4bpp.lz");
 static const u16 sLogoShinePalette[]      = INCGFX_U16("graphics/title_screen/rs/logo_shine.png", ".gbapal");
 static const u32 sLogoShineTiles[]        = INCGFX_U32("graphics/title_screen/rs/logo_shine.png", ".4bpp.lz");
