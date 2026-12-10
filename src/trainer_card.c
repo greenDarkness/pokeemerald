@@ -136,6 +136,7 @@ static bool8 PrintAllOnCardBack(void);
 static void PrintNameOnCardBack(void);
 static void PrintHofDebutTimeOnCard(void);
 static void PrintLinkBattleResultsOnCard(void);
+static void PrintPointsOnCard(u8 top, const u8 *name, u8 points, u8 max);
 static void PrintTradesStringOnCard(void);
 static void PrintBerryCrushStringOnCard(void);
 static void PrintPokeblockStringOnCard(void);
@@ -728,6 +729,11 @@ static void SetPlayerCardData(struct TrainerCard *trainerCard, u8 cardType)
 
     trainerCard->money = GetMoney(&gSaveBlock1Ptr->money);
 
+    trainerCard->actionPoints = GetPlayerAP();
+    trainerCard->itemPoints = GetPlayerIP();
+    trainerCard->trainerPoints = GetPlayerTP();
+    trainerCard->knowledgePoints = min(GetPlayerKP(), TRAINER_CARD_POINTS_MAX);
+
     for (i = 0; i < TRAINER_CARD_PROFILE_LENGTH; i++)
         trainerCard->easyChatProfile[i] = gSaveBlock1Ptr->easyChatProfile[i];
 
@@ -839,6 +845,14 @@ static void SetDataFromTrainerCard(void)
     if (sData->trainerCard.battleTowerWins || sData->trainerCard.battleTowerStraightWins)
         sData->hasBattleTowerWins++;
 
+    // The cards of this game list all their stats, with or without a result
+    if (sData->cardType == CARD_TYPE_EMERALD)
+    {
+        sData->hasHofResult = TRUE;
+        sData->hasLinkResults = TRUE;
+        sData->hasTrades = FALSE;
+    }
+
     for (i = 0, badgeFlag = FLAG_BADGE01_GET; badgeFlag < FLAG_BADGE01_GET + NUM_BADGES; badgeFlag++, i++)
     {
         if (FlagGet(badgeFlag))
@@ -948,6 +962,15 @@ static bool8 PrintAllOnCardFront(void)
     return FALSE;
 }
 
+// The back of this game's cards: Hall of Fame debut, link battles and the player's four kinds of
+// points, each out of the most there can be. The stats below it used to list are still on the
+// cards of the other games.
+static const u8 sText_ActionPoints[] = _("ACTION POINTS");
+static const u8 sText_ItemPoints[] = _("ITEM POINTS");
+static const u8 sText_TrainerPoints[] = _("TRAINER POINTS");
+static const u8 sText_KnowledgePoints[] = _("KNOWLEDGE POINTS");
+static const u8 sText_PointsOfMax[] = _("{STR_VAR_1}{COLOR DARK_GRAY}{SHADOW LIGHT_GRAY}/{STR_VAR_2}");
+
 static bool8 PrintAllOnCardBack(void)
 {
     switch (sData->printState)
@@ -963,18 +986,22 @@ static bool8 PrintAllOnCardBack(void)
         break;
     case 3:
         PrintTradesStringOnCard();
+        PrintPointsOnCard(2, sText_ActionPoints, sData->trainerCard.actionPoints, PLAYER_AP_MAX);
         break;
     case 4:
         PrintBerryCrushStringOnCard();
         PrintPokeblockStringOnCard();
+        PrintPointsOnCard(3, sText_ItemPoints, sData->trainerCard.itemPoints, TRAINER_CARD_POINTS_MAX);
         break;
     case 5:
         PrintUnionStringOnCard();
         PrintContestStringOnCard();
+        PrintPointsOnCard(4, sText_TrainerPoints, sData->trainerCard.trainerPoints, TRAINER_CARD_POINTS_MAX);
         break;
     case 6:
         PrintPokemonIconsOnCard();
         PrintBattleFacilityStringOnCard();
+        PrintPointsOnCard(5, sText_KnowledgePoints, sData->trainerCard.knowledgePoints, TRAINER_CARD_POINTS_MAX);
         break;
     case 7:
         PrintStickersOnCard();
@@ -1208,6 +1235,17 @@ static void PrintHofDebutTimeOnCard(void)
         PrintStatOnBackOfCard(0, gText_HallOfFameDebut, sData->textHofTime, sTrainerCardStatColors);
 }
 
+static void PrintPointsOnCard(u8 top, const u8 *name, u8 points, u8 max)
+{
+    if (sData->cardType != CARD_TYPE_EMERALD)
+        return;
+
+    ConvertIntToDecimalStringN(gStringVar1, min(points, max), STR_CONV_MODE_LEFT_ALIGN, 3);
+    ConvertIntToDecimalStringN(gStringVar2, max, STR_CONV_MODE_LEFT_ALIGN, 3);
+    StringExpandPlaceholders(gStringVar4, sText_PointsOfMax);
+    PrintStatOnBackOfCard(top, name, gStringVar4, sTrainerCardStatColors);
+}
+
 static const u8 *const sLinkBattleTexts[] =
 {
     [CARD_TYPE_FRLG]    = gText_LinkBattles,
@@ -1274,7 +1312,7 @@ static void PrintUnionStringOnCard(void)
 
 static void BufferLinkPokeblocksNum(void)
 {
-    if (sData->cardType != CARD_TYPE_FRLG && sData->trainerCard.pokeblocksWithFriends)
+    if (sData->cardType == CARD_TYPE_RS && sData->trainerCard.pokeblocksWithFriends)
     {
         ConvertIntToDecimalStringN(gStringVar1, sData->trainerCard.pokeblocksWithFriends, STR_CONV_MODE_RIGHT_ALIGN, 5);
         StringExpandPlaceholders(sData->textNumLinkPokeblocks, gText_NumPokeblocks);
@@ -1283,19 +1321,19 @@ static void BufferLinkPokeblocksNum(void)
 
 static void PrintPokeblockStringOnCard(void)
 {
-    if (sData->cardType != CARD_TYPE_FRLG && sData->trainerCard.pokeblocksWithFriends)
+    if (sData->cardType == CARD_TYPE_RS && sData->trainerCard.pokeblocksWithFriends)
         PrintStatOnBackOfCard(3, gText_PokeblocksWithFriends, sData->textNumLinkPokeblocks, sTrainerCardStatColors);
 }
 
 static void BufferLinkContestNum(void)
 {
-    if (sData->cardType != CARD_TYPE_FRLG && sData->trainerCard.contestsWithFriends)
+    if (sData->cardType == CARD_TYPE_RS && sData->trainerCard.contestsWithFriends)
         ConvertIntToDecimalStringN(sData->textNumLinkContests, sData->trainerCard.contestsWithFriends, STR_CONV_MODE_RIGHT_ALIGN, 5);
 }
 
 static void PrintContestStringOnCard(void)
 {
-    if (sData->cardType != CARD_TYPE_FRLG && sData->trainerCard.contestsWithFriends)
+    if (sData->cardType == CARD_TYPE_RS && sData->trainerCard.contestsWithFriends)
         PrintStatOnBackOfCard(4, gText_WonContestsWFriends, sData->textNumLinkContests, sTrainerCardStatColors);
 }
 
@@ -1312,12 +1350,6 @@ static void BufferBattleFacilityStats(void)
         }
         break;
     case CARD_TYPE_EMERALD:
-        if (sData->trainerCard.frontierBP)
-        {
-            ConvertIntToDecimalStringN(gStringVar1, sData->trainerCard.frontierBP, STR_CONV_MODE_RIGHT_ALIGN, 5);
-            StringExpandPlaceholders(sData->textBattleFacilityStat, gText_NumBP);
-        }
-        break;
     case CARD_TYPE_FRLG:
         break;
     }
@@ -1332,9 +1364,6 @@ static void PrintBattleFacilityStringOnCard(void)
             PrintStatOnBackOfCard(5, gText_BattleTower, sData->textBattleFacilityStat, sTrainerCardTextColors);
         break;
     case CARD_TYPE_EMERALD:
-        if (sData->trainerCard.frontierBP)
-            PrintStatOnBackOfCard(5, gText_BattlePtsWon, sData->textBattleFacilityStat, sTrainerCardStatColors);
-        break;
     case CARD_TYPE_FRLG:
         break;
     }
@@ -1542,7 +1571,7 @@ static void DrawCardBackStats(void)
             FillBgTilemapBufferRect(3, 157, 27, 12, 1, 1, 1);
         }
     }
-    else
+    else if (sData->cardType == CARD_TYPE_RS)
     {
         if (sData->hasTrades)
         {

@@ -3,6 +3,7 @@
 
 #define TRAINER_CARD_PROFILE_LENGTH  4
 #define TRAINER_CARD_STICKER_TYPES   3
+#define TRAINER_CARD_POINTS_MAX 100 // what the back of the card shows the player's IP, TP and KP out of (AP: PLAYER_AP_MAX)
 
 enum
 {
@@ -50,7 +51,12 @@ struct TrainerCard
                 u32 frontier;
              } linkPoints; // This field is used differently by FRLG vs Emerald
     /*0x40*/ u32 unionRoomNum;
-    /*0x44*/ u8 filler[8];
+             // The player's points (the back of the card). 0 from the games without them
+    /*0x44*/ u8 actionPoints;
+    /*0x45*/ u8 itemPoints;
+    /*0x46*/ u8 trainerPoints;
+    /*0x47*/ u8 knowledgePoints;
+    /*0x48*/ u8 filler[4];
     /*0x4C*/ bool8 shouldDrawStickers; // FRLG only
     /*0x4D*/ u8 unused;
     /*0x4E*/ u8 monIconTint; // FRLG only

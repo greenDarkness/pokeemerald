@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_setup.h"
 #include "berry.h"
 #include "dewford_trend.h"
 #include "event_data.h"
@@ -65,6 +66,7 @@ static void UpdatePerDay(struct Time *localTime)
         SetRandomLotteryNumber(daysSince);
         UpdateHiddenGrottosPerDay();
         TryStartBirchSafariTrip();
+        TryRematchTrainersPerDay(daysSince);
         *days = localTime->days;
     }
 }

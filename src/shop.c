@@ -122,11 +122,19 @@ EWRAM_DATA struct ItemSlot gMartPurchaseHistory[SMARTSHOPPER_NUM_ITEMS] = {0};
 static inline u32 GetShopItemPriceWithMarkup(u16 itemId)
 {
     u32 price = GetItemPrice(itemId) >> IsPokeNewsActive(POKENEWS_SLATEPORT);
+    u32 sellPrice = GetItemPrice(itemId) / 2;
+    u32 tpPrice;
+
     if (sApplyPriceMarkup)
         price = (price * SHOP_PRICE_MARKUP_NUMERATOR) / SHOP_PRICE_MARKUP_DENOMINATOR;
     if (sApplyPriceDiscount)
         price = (price * SHOP_PRICE_DISCOUNT_NUMERATOR) / SHOP_PRICE_DISCOUNT_DENOMINATOR;
-    return price;
+
+    // The discount of the player's TP, which never makes an item cheaper than it sells for
+    tpPrice = price - price * GetPlayerTPShopDiscount() / 100;
+    if (tpPrice < sellPrice)
+        tpPrice = min(price, sellPrice);
+    return tpPrice;
 }
 
 static void Task_ShopMenu(u8 taskId);

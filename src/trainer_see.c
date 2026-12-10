@@ -9,6 +9,7 @@
 #include "pokemon_icon.h"
 #include "script.h"
 #include "script_movement.h"
+#include "sound.h"
 #include "sprite.h"
 #include "task.h"
 #include "trainer_see.h"
@@ -18,6 +19,7 @@
 #include "constants/event_objects.h"
 #include "constants/event_object_movement.h"
 #include "constants/field_effects.h"
+#include "constants/songs.h"
 #include "constants/trainer_types.h"
 #include "gba/io_reg.h"
 
@@ -502,13 +504,31 @@ static u8 CheckTrainer(u8 objectEventId)
     else
     {
         if (GetTrainerFlagFromScriptPointer(scriptPtr))
+        {
+            gObjectEvents[objectEventId].noticedPlayer = FALSE;
             return 0;
+        }
     }
 
     approachDistance = GetTrainerApproachDistance(&gObjectEvents[objectEventId]);
 
     if (approachDistance != 0)
     {
+        // The player has more TP than the trainer's limit: the trainer only exclaims, once, and
+        // has to be talked to for the battle. Having seen the player they still use their .items0
+        if (CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE && IsPlayerAboveTPLimitFromScriptPointer(scriptPtr))
+        {
+            struct ObjectEvent *trainerObj = &gObjectEvents[objectEventId];
+
+            if (!trainerObj->noticedPlayer)
+            {
+                trainerObj->noticedPlayer = TRUE;
+                ObjectEventGetLocalIdAndMap(trainerObj, &gFieldEffectArguments[0], &gFieldEffectArguments[1], &gFieldEffectArguments[2]);
+                FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON);
+                PlaySE(SE_PIN);
+            }
+            return 0;
+        }
         if (scriptPtr[1] == TRAINER_BATTLE_DOUBLE
             || scriptPtr[1] == TRAINER_BATTLE_REMATCH_DOUBLE
             || scriptPtr[1] == TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE)

@@ -101,6 +101,7 @@ static bool32 IsPlayerDefeated(u32 battleOutcome);
 static u16 GetRematchTrainerId(u16 trainerId);
 static void RegisterTrainerInMatchCall(void);
 static void HandleRematchVarsOnBattleEnd(void);
+static s32 TrainerIdToRematchTableId(const struct RematchTrainer *table, u16 trainerId);
 static const u8 *GetIntroSpeechOfApproachingTrainer(void);
 static const u8 *GetTrainerCantBattleSpeech(void);
 
@@ -120,6 +121,12 @@ EWRAM_DATA static u8 *sTrainerABattleScriptRetAddr = NULL;
 EWRAM_DATA static u8 *sTrainerBBattleScriptRetAddr = NULL;
 EWRAM_DATA static bool8 sShouldCheckTrainerBScript = FALSE;
 EWRAM_DATA static u8 sNoOfPossibleTrainerRetScripts = 0;
+// The trainer of the battle saw the player before it began: by walking up to them, or by
+// exclaiming and then being talked to (see CheckTrainer). Their turn zero items (.items0) are used.
+EWRAM_DATA bool8 gTrainerSpottedPlayer = FALSE;
+
+// The chance in percent that a trainer the player has too many TP for asks for a rematch on a new day
+#define TP_REMATCH_CHANCE 10
 
 // The first transition is used if the enemy Pokémon are lower level than our Pokémon.
 // Otherwise, the second transition is used.
@@ -1586,6 +1593,57 @@ bool32 GetTrainerFlagFromScriptPointer(const u8 *data)
     return FlagGet(TRAINER_FLAGS_START + flag);
 }
 
+// Whether the player has more TP than the trainer's limit (0 = the trainer has none)
+bool32 IsPlayerAboveTrainerTPLimit(u16 trainerId)
+{
+    return trainerId < TRAINERS_COUNT
+        && gTrainers[trainerId].tpLimit != 0
+        && GetPlayerTP() > gTrainers[trainerId].tpLimit;
+}
+
+bool32 IsPlayerAboveTPLimitFromScriptPointer(const u8 *data)
+{
+    return IsPlayerAboveTrainerTPLimit(TrainerBattleLoadArg16(data + 2));
+}
+
+static void SetTrainerSpottedPlayer(void)
+{
+    gTrainerSpottedPlayer = gTrainerApproachedPlayer
+                         || (gSelectedObjectEvent < OBJECT_EVENTS_COUNT && gObjectEvents[gSelectedObjectEvent].noticedPlayer);
+}
+
+// For a trainer battle the player won: 1 TP for each trainer
+static void GiveTrainerPointsForBattle(void)
+{
+    if (gBattleOutcome == B_OUTCOME_WON)
+        AddPlayerTP((gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS) ? 2 : 1);
+}
+
+// On a new day, the trainers the player has beaten and has more TP than the limit of may want
+// another battle: they are no longer beaten. With that many TP they don't walk up to the player
+// but exclaim (CheckTrainer). Not the trainers who call for their rematches (gRematchTable).
+void TryRematchTrainersPerDay(u16 days)
+{
+    u32 tp = GetPlayerTP();
+    u32 noRematch = 0x10000; // the odds (of 0x10000) that a trainer didn't ask on any of the days
+    u32 i;
+
+    for (i = 0; i < days && noRematch != 0; i++)
+        noRematch = noRematch * (100 - TP_REMATCH_CHANCE) / 100;
+
+    for (i = 1; i < TRAINERS_COUNT; i++)
+    {
+        const struct Trainer *trainer = &gTrainers[i];
+
+        if (trainer->tpLimit == 0 || tp <= trainer->tpLimit || trainer->noTpRematch)
+            continue;
+        if (!HasTrainerBeenFought(i) || Random() < noRematch)
+            continue;
+        if (TrainerIdToRematchTableId(gRematchTable, i) == -1)
+            ClearTrainerFlag(i);
+    }
+}
+
 // Set trainer's movement type so they stop and remain facing that direction
 // Note: Only for trainers who are spoken to directly
 //       For trainers who spot the player this is handled by PlayerFaceApproachingTrainer
@@ -1670,6 +1728,7 @@ void BattleSetup_StartTrainerBattle(void)
     sShouldCheckTrainerBScript = FALSE;
     gWhichTrainerToFaceAfterBattle = 0;
     gMain.savedCallback = CB2_EndTrainerBattle;
+    SetTrainerSpottedPlayer();
 
     if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
         DoBattlePyramidBattle();
@@ -1681,6 +1740,7 @@ void BattleSetup_StartTrainerBattle(void)
 
 static void CB2_EndTrainerBattle(void)
 {
+    gTrainerSpottedPlayer = FALSE;
     if (gTrainerBattleOpponent_A == TRAINER_SECRET_BASE)
     {
         if (IsPlayerDefeated(gBattleOutcome) == TRUE)
@@ -1702,12 +1762,14 @@ static void CB2_EndTrainerBattle(void)
         {
             RegisterTrainerInMatchCall();
             SetBattledTrainersFlags();
+            GiveTrainerPointsForBattle();
         }
     }
 }
 
 static void CB2_EndRematchBattle(void)
 {
+    gTrainerSpottedPlayer = FALSE;
     if (gTrainerBattleOpponent_A == TRAINER_SECRET_BASE)
     {
         if (IsPlayerDefeated(gBattleOutcome) == TRUE)
@@ -1723,6 +1785,7 @@ static void CB2_EndRematchBattle(void)
         SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
         RegisterTrainerInMatchCall();
         SetBattledTrainersFlags();
+        GiveTrainerPointsForBattle();
         HandleRematchVarsOnBattleEnd();
     }
 }
@@ -1731,6 +1794,7 @@ void BattleSetup_StartRematchBattle(void)
 {
     gBattleTypeFlags = BATTLE_TYPE_TRAINER;
     gMain.savedCallback = CB2_EndRematchBattle;
+    SetTrainerSpottedPlayer();
     DoTrainerBattle();
     ScriptContext_Stop();
 }

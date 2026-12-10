@@ -223,7 +223,8 @@ struct ObjectEvent
              u32 disableJumpLandingGroundEffect:1;
              u32 fixedPriority:1;
              u32 hideReflection:1;
-             //u32 padding:4;
+             u32 noticedPlayer:1; // a trainer who exclaimed at the player instead of walking up to them (CheckTrainer)
+             //u32 padding:3;
     /*0x04*/ u8 spriteId;
     /*0x05*/ u8 movementType;
     /*0x06*/ u16 graphicsId;

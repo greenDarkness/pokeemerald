@@ -138,6 +138,10 @@ struct Trainer
     u16 items0_force[MAX_TRAINER_ITEMS]; // Turn zero items: used regardless of how the battle was initiated
     /*0x18*/ bool8 doubleBattle;
     u8 ball; // ITEM_*_BALL the whole team is sent out of; 0 = its trainer class's (see src/data/trainer_parties.h)
+    // With more TP than this (GetPlayerTP) the player isn't walked up to: the trainer exclaims, and
+    // battles when talked to. 0 = always walks up. Filled in by trainer class with tech/trainer_tp.py
+    u8 tpLimit:7;
+    u8 noTpRematch:1; // never asks for a rematch on a new day (TryRematchTrainersPerDay): scripts check whether they are beaten
     /*0x1C*/ u32 aiFlags;
     /*0x20*/ u8 partySize;
     /*0x24*/ union TrainerMonPtr party;

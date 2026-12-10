@@ -93,6 +93,15 @@ u32 GetPlayerAP(void);
 u32 GetPlayerAPMax(void);
 u16 DidBadgeRaisePlayerAP(void);
 
+#define PLAYER_AP_MAX (1 + NUM_BADGES / 4) // the max AP with every badge (GetPlayerAPMax)
+#define PLAYER_TP_MAX 100
+
+void SetPlayerTP(u32 tp);
+u32 GetPlayerTP(void);
+void AddPlayerTP(u32 tp);
+u32 GetPlayerTPShopDiscount(void);
+u32 GetPlayerKP(void);
+
 void ApplyNewEncryptionKeyToGameStats(u32 newKey);
 void LoadObjEventTemplatesFromHeader(void);
 void LoadSaveblockObjEventScripts(void);

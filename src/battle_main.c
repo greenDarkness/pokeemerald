@@ -4512,8 +4512,8 @@ static void TryDoTurnZeroItems(void)
             }
         }
 
-        // Phase 2: spotted-only items - fire only if the trainer approached the player
-        if (gTrainerApproachedPlayer)
+        // Phase 2: spotted-only items - fire only if the trainer saw the player first
+        if (gTrainerSpottedPlayer)
         {
             while (gBattleStruct->turnZeroItemCounter < MAX_TRAINER_ITEMS)
             {
