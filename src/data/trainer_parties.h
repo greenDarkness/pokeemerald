@@ -169,10 +169,10 @@ static const struct TrainerMonItemCustomMoves sParty_GruntPetalburgWoods[] = {
     },
     {
         .iv = 255,
-        .lvl = 19,
+        .lvl = 17,
         .species = SPECIES_WINGULL,
         .heldItem = ITEM_MYSTIC_WATER,
-        .moves = {MOVE_WATER_PULSE, MOVE_WING_ATTACK, MOVE_NONE, MOVE_NONE},
+        .moves = {MOVE_WATER_GUN, MOVE_WING_ATTACK, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
@@ -183,14 +183,14 @@ static const struct TrainerMonItemCustomMoves sParty_GruntPetalburgWoods[] = {
     },
     {
         .iv = 255,
-        .lvl = 19,
+        .lvl = 17,
         .species = SPECIES_WOOPER,
         .heldItem = ITEM_LUM_BERRY,
         .moves = {MOVE_WATER_GUN, MOVE_MUD_SHOT, MOVE_TOXIC, MOVE_NONE},
     },
     {
         .iv = 255,
-        .lvl = 20,
+        .lvl = 19,
         .species = SPECIES_MURKROW,
         .heldItem = ITEM_LUCKY_EGG,
         .moves = {MOVE_DRILL_PECK, MOVE_THIEF, MOVE_NONE, MOVE_NONE},
@@ -2173,9 +2173,9 @@ static const struct TrainerMonItemCustomMoves sParty_Cindy1[] = {
     {
         .iv = 255,
         .lvl = 15,
-        .species = SPECIES_SHELLDER,
-        .heldItem = ITEM_BIG_PEARL,
-        .moves = {MOVE_ICICLE_SPEAR, MOVE_CLAMP, MOVE_NONE, MOVE_NONE},
+        .species = SPECIES_MAGIKARP,
+        .heldItem = ITEM_SOOTHE_BELL,
+        .moves = {MOVE_TACKLE, MOVE_SPLASH, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
@@ -2497,45 +2497,45 @@ static const struct TrainerMonItemCustomMoves sParty_Jessica5[] = {
 static const struct TrainerMonItemCustomMoves sParty_Winston1[] = {
     {
         .iv = 255,
-        .lvl = 20,
-        .species = SPECIES_LINOONE,
-        .heldItem = ITEM_NUGGET,
-        .moves = {MOVE_HEADBUTT, MOVE_ODOR_SLEUTH, MOVE_NONE, MOVE_NONE},
-    },
-    {
-        .iv = 255,
-        .lvl = 20,
+        .lvl = 15,
         .species = SPECIES_CLAMPERL,
         .heldItem = ITEM_DEEP_SEA_SCALE,
         .moves = {MOVE_CLAMP, MOVE_WHIRLPOOL, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
-        .lvl = 24,
+        .lvl = 15,
         .species = SPECIES_FEEBAS,
         .heldItem = ITEM_SOOTHE_BELL,
         .moves = {MOVE_MIRROR_COAT, MOVE_TACKLE, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
-        .lvl = 24,
+        .lvl = 18,
+        .species = SPECIES_NIDORINA,
+        .heldItem = ITEM_MOON_STONE,
+        .moves = {MOVE_SLUDGE_BOMB, MOVE_DOUBLE_KICK, MOVE_NONE, MOVE_NONE},
+    },
+    {
+        .iv = 255,
+        .lvl = 19,
+        .species = SPECIES_EEVEE,
+        .heldItem = ITEM_THUNDER_STONE,
+        .moves = {MOVE_SWIFT, MOVE_NONE, MOVE_NONE, MOVE_NONE},
+    },
+    {
+        .iv = 255,
+        .lvl = 20,
         .species = SPECIES_GROWLITHE,
         .heldItem = ITEM_EXP_SHARE,
         .moves = {MOVE_FLAME_WHEEL, MOVE_CRUNCH, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
-        .lvl = 25,
-        .species = SPECIES_EEVEE,
-        .heldItem = ITEM_THUNDER_STONE,
-        .moves = {MOVE_QUICK_ATTACK, MOVE_BITE, MOVE_NONE, MOVE_NONE},
-    },
-    {
-        .iv = 255,
-        .lvl = 25,
-        .species = SPECIES_NIDORINA,
-        .heldItem = ITEM_MOON_STONE,
-        .moves = {MOVE_SLUDGE_BOMB, MOVE_DOUBLE_KICK, MOVE_BITE, MOVE_NONE},
+        .lvl = 20,
+        .species = SPECIES_LINOONE,
+        .heldItem = ITEM_NUGGET,
+        .moves = {MOVE_HEADBUTT, MOVE_ODOR_SLEUTH, MOVE_NONE, MOVE_NONE},
     },
 };
 
@@ -6451,23 +6451,30 @@ static const struct TrainerMonItemCustomMoves sParty_Andrew[] = {
 static const struct TrainerMonItemCustomMoves sParty_Ivan[] = {
     {
         .iv = 255,
+        .lvl = 20,
+        .species = SPECIES_WURMPLE,
+        .heldItem = ITEM_ORAN_BERRY,
+        .moves = {MOVE_POISON_STING, MOVE_TACKLE, MOVE_STRING_SHOT, MOVE_NONE},
+    },
+    {
+        .iv = 255,
         .lvl = 5,
         .species = SPECIES_MAGIKARP,
-        .heldItem = ITEM_NONE,
+        .heldItem = ITEM_ORAN_BERRY,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
     {
         .iv = 255,
         .lvl = 6,
         .species = SPECIES_GOLDEEN,
-        .heldItem = ITEM_NONE,
+        .heldItem = ITEM_ORAN_BERRY,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
     {
         .iv = 255,
         .lvl = 7,
         .species = SPECIES_FEEBAS,
-        .heldItem = ITEM_NONE,
+        .heldItem = ITEM_ORAN_BERRY,
         .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
     },
 };
@@ -9151,31 +9158,31 @@ static const struct TrainerMonItemCustomMoves sParty_AmyAndLiv2[] = {
 static const struct TrainerMonItemCustomMoves sParty_GinaAndMia1[] = {
     {
         .iv = 255,
-        .lvl = 22,
+        .lvl = 20,
         .species = SPECIES_NUZLEAF,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_NATURE_POWER, MOVE_BULLET_SEED, MOVE_GROWTH, MOVE_SYNTHESIS},
+        .heldItem = ITEM_ORAN_BERRY,
+        .moves = {MOVE_HIDDEN_POWER, MOVE_BULLET_SEED, MOVE_FAKE_OUT, MOVE_SYNTHESIS},
     },
     {
         .iv = 255,
-        .lvl = 22,
+        .lvl = 20,
         .species = SPECIES_LOMBRE,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_BUBBLE_BEAM, MOVE_MEGA_DRAIN, MOVE_FAKE_OUT, MOVE_SYNTHESIS},
+        .heldItem = ITEM_ORAN_BERRY,
+        .moves = {MOVE_WATER_PULSE, MOVE_MEGA_DRAIN, MOVE_FAKE_OUT, MOVE_SYNTHESIS},
     },
     {
         .iv = 255,
-        .lvl = 25,
+        .lvl = 20,
         .species = SPECIES_DUSKULL,
-        .heldItem = ITEM_NONE,
+        .heldItem = ITEM_SITRUS_BERRY,
         .moves = {MOVE_NIGHT_SHADE, MOVE_DISABLE, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
-        .lvl = 25,
-        .species = SPECIES_BRELOOM,
+        .lvl = 20,
+        .species = SPECIES_SPOINK,
         .heldItem = ITEM_NONE,
-        .moves = {MOVE_MEGA_DRAIN, MOVE_SUBSTITUTE, MOVE_FOCUS_PUNCH, MOVE_SPORE},
+        .moves = {MOVE_PSYBEAM, MOVE_TRICK, MOVE_NONE, MOVE_NONE},
     },
 };
 
@@ -11820,31 +11827,24 @@ static const struct TrainerMonItemCustomMoves sParty_Tiana[] = {
 static const struct TrainerMonItemCustomMoves sParty_Haley1[] = {
     {
         .iv = 255,
-        .lvl = 20,
+        .lvl = 18,
         .species = SPECIES_SHROOMISH,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .heldItem = ITEM_ORAN_BERRY,
+        .moves = {MOVE_STUN_SPORE, MOVE_LEECH_SEED, MOVE_MEGA_DRAIN, MOVE_NONE},
     },
     {
         .iv = 255,
-        .lvl = 21,
+        .lvl = 20,
         .species = SPECIES_LOMBRE,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .heldItem = ITEM_ORAN_BERRY,
+        .moves = {MOVE_WATER_GUN, MOVE_ABSORB, MOVE_NATURE_POWER, MOVE_FAKE_OUT},
     },
     {
         .iv = 255,
-        .lvl = 24,
-        .species = SPECIES_PHANPY,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
-    },
-    {
-        .iv = 255,
-        .lvl = 24,
-        .species = SPECIES_PONYTA,
-        .heldItem = ITEM_NONE,
-        .moves = {MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL, MOVE_LEVEL},
+        .lvl = 22,
+        .species = SPECIES_SWELLOW,
+        .heldItem = ITEM_SHARP_BEAK,
+        .moves = {MOVE_WING_ATTACK, MOVE_QUICK_ATTACK, MOVE_NONE, MOVE_NONE},
     },
 };
 
@@ -12035,6 +12035,13 @@ static const struct TrainerMonItemCustomMoves sParty_Crissy[] = {
 static const struct TrainerMonItemCustomMoves sParty_Rick[] = {
     {
         .iv = 255,
+        .lvl = 6,
+        .species = SPECIES_TAILLOW,
+        .heldItem = ITEM_ORAN_BERRY,
+        .moves = {MOVE_PECK, MOVE_GROWL, MOVE_NONE, MOVE_NONE},
+    },
+    {
+        .iv = 255,
         .lvl = 9,
         .species = SPECIES_SILCOON,
         .heldItem = ITEM_ORAN_BERRY,
@@ -12066,6 +12073,13 @@ static const struct TrainerMonItemCustomMoves sParty_Rick[] = {
 static const struct TrainerMonItemCustomMoves sParty_Lyle[] = {
     {
         .iv = 255,
+        .lvl = 11,
+        .species = SPECIES_TAILLOW,
+        .heldItem = ITEM_ORAN_BERRY,
+        .moves = {MOVE_PECK, MOVE_QUICK_ATTACK, MOVE_NONE, MOVE_NONE},
+    },
+    {
+        .iv = 255,
         .lvl = 15,
         .species = SPECIES_BEAUTIFLY,
         .heldItem = ITEM_SILVER_POWDER,
@@ -12076,7 +12090,7 @@ static const struct TrainerMonItemCustomMoves sParty_Lyle[] = {
         .lvl = 15,
         .species = SPECIES_DUSTOX,
         .heldItem = ITEM_SILVER_POWDER,
-        .moves = {MOVE_SILVER_WIND, MOVE_CONFUSION, MOVE_NONE,MOVE_NONE},
+        .moves = {MOVE_SILVER_WIND, MOVE_CONFUSION, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
@@ -12090,7 +12104,7 @@ static const struct TrainerMonItemCustomMoves sParty_Lyle[] = {
         .lvl = 15,
         .species = SPECIES_BEEDRILL,
         .heldItem = ITEM_SILVER_POWDER,
-        .moves = {MOVE_SLUDGE_BOMB, MOVE_TWINEEDLE, MOVE_NONE, MOVE_NONE},
+        .moves = {MOVE_POISON_STING, MOVE_TWINEEDLE, MOVE_NONE, MOVE_NONE},
     },
 };
 
@@ -12179,38 +12193,38 @@ static const struct TrainerMonItemCustomMoves sParty_Kent[] = {
 static const struct TrainerMonItemCustomMoves sParty_James1[] = {
     {
         .iv = 255,
-        .lvl = 20,
-        .species = SPECIES_PINECO,
-        .heldItem = ITEM_BRIGHT_POWDER,
-        .moves = {MOVE_SELF_DESTRUCT, MOVE_NONE, MOVE_NONE, MOVE_NONE},
-    },
-    {
-        .iv = 255,
-        .lvl = 17,
-        .species = SPECIES_SURSKIT,
-        .heldItem = ITEM_SILVER_POWDER,
-        .moves = {MOVE_HIDDEN_POWER, MOVE_BUBBLE, MOVE_NONE, MOVE_NONE},
+        .lvl = 15,
+        .species = SPECIES_TAILLOW,
+        .heldItem = ITEM_ORAN_BERRY,
+        .moves = {MOVE_WING_ATTACK, MOVE_QUICK_ATTACK, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
         .lvl = 18,
-        .species = SPECIES_VENONAT,
+        .species = SPECIES_DUSTOX,
         .heldItem = ITEM_SILVER_POWDER,
         .moves = {MOVE_SILVER_WIND, MOVE_SLUDGE_BOMB, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
         .lvl = 19,
-        .species = SPECIES_PARAS,
+        .species = SPECIES_NINCADA,
         .heldItem = ITEM_SILVER_POWDER,
-        .moves = {MOVE_SPORE, MOVE_LEECH_LIFE, MOVE_HIDDEN_POWER, MOVE_NONE},
+        .moves = {MOVE_SILVER_WIND, MOVE_SAND_ATTACK, MOVE_NONE, MOVE_NONE},
     },
     {
         .iv = 255,
-        .lvl = 20,
-        .species = SPECIES_NINJASK,
+        .lvl = 18,
+        .species = SPECIES_VENONAT,
         .heldItem = ITEM_SILVER_POWDER,
-        .moves = {MOVE_SILVER_WIND, MOVE_GUST, MOVE_NONE, MOVE_NONE},
+        .moves = {MOVE_CONFUSION, MOVE_POISON_POWDER, MOVE_LEECH_LIFE, MOVE_NONE},
+    },
+    {
+        .iv = 255,
+        .lvl = 19,
+        .species = SPECIES_SURSKIT,
+        .heldItem = ITEM_SILVER_POWDER,
+        .moves = {MOVE_HIDDEN_POWER, MOVE_BUBBLE, MOVE_NONE, MOVE_NONE},
     },
 };
 
