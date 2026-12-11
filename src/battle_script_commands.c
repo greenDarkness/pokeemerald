@@ -79,7 +79,7 @@ extern const u8 *const gBattleScriptsForMoveEffects[];
 const double sLevelCapReduction[7] = { .5, .33, .25, .20, .15, .10, .05 };
 const double sRelativePartyScaling[27] =
 {
-    20.00, 15.00, 10.00, 5.00, 3.00,
+    3.00, 2.75, 2.50, 2.33, 2.25,
     2.00, 1.80, 1.70, 1.60, 1.50,
     1.40, 1.30, 1.20, 1.10, 1.00,
     0.90, 0.80, 0.75, 0.66, 0.50,
