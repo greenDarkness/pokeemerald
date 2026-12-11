@@ -84,6 +84,7 @@ u8 GetScaledHPFraction(s16 hp, s16 maxhp, u8 scale);
 u8 GetHPBarLevel(s16 hp, s16 maxhp);
 
 // Last used ball UI functions
+void SetLastUsedBall(u16 ball);
 bool8 CanThrowLastUsedBall(void);
 void TryAddLastUsedBallItemSprites(void);
 void TryHideLastUsedBallSprites(void);

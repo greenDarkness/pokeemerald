@@ -10,6 +10,7 @@
 #include "random.h"
 #include "battle_scripts.h"
 #include "constants/battle_string_ids.h"
+#include "constants/items.h"
 
 void AllocateBattleResources(void)
 {
@@ -22,6 +23,7 @@ void AllocateBattleResources(void)
     gBattleStruct->ballSpriteIds[0] = 0xFF;
     gBattleStruct->ballSpriteIds[1] = 0xFF;
     gBattleStruct->ballSpriteIds[2] = 0xFF;
+    gBallToDisplay = ITEM_NONE; // Every battle starts with R offering the last ball thrown
     gBattleStruct->conditionDisplaysHidden = TRUE;
 
     gBattleResources = AllocZeroed(sizeof(*gBattleResources));

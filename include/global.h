@@ -1062,8 +1062,11 @@ struct SaveBlock1
     /*0x31B3*/ struct ExternalEventData externalEventData;
     /*0x31C7*/ struct ExternalEventFlags externalEventFlags;
     /*0x31DC*/ struct Roamer roamer; // Latias or Latios
-    // Free space: was padding at the end of struct Roamer.
-    /*0x31F0*/ u8 unused_31F0[8];
+    // The number (ITEM_TO_BALL_NUMBER) of the last ball the player threw, which R offers in
+    // battle: see SetLastUsedBall. 0 if none. Was padding at the end of struct Roamer, like the
+    // free space after it.
+    /*0x31F0*/ u8 lastUsedBall;
+    /*0x31F1*/ u8 unused_31F1[7];
     /*0x31F8*/ struct EnigmaBerry enigmaBerry;
     /*0x322C*/ struct MysteryGiftSave mysteryGift;
     /*0x3598*/ u8 modFlagsAndVars[0x140];
@@ -1092,7 +1095,7 @@ struct SaveBlock1
 };
 
 // The roamers must not move anything else in the save: struct Roamer lost its 8 bytes of padding
-// to unused_31F0, and beastRoamers took the start of what was a byte array.
+// to lastUsedBall and unused_31F1, and beastRoamers took the start of what was a byte array.
 STATIC_ASSERT(sizeof(struct Roamer) == 0x14, RoamerSize);
 STATIC_ASSERT(offsetof(struct SaveBlock1, beastRoamers) == offsetof(struct SaveBlock1, recordMixingGift) + sizeof(struct RecordMixingGift), beastRoamersNotPadded);
 

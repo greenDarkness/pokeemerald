@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_arena.h"
+#include "battle_interface.h"
 #include "battle_pyramid.h"
 #include "battle_util.h"
 #include "pokemon.h"
@@ -326,7 +327,7 @@ void HandleAction_ThrowBall(void)
     RemoveBagItem(gLastUsedItem, 1);
     
     // Update last used ball for next time
-    gLastUsedBall = gLastUsedItem;
+    SetLastUsedBall(gLastUsedItem);
     
     // Run the ball throw script
     gBattlescriptCurrInstr = gBattlescriptsForBallThrow[ITEM_TO_BALL_NUMBER(gLastUsedItem)];
@@ -410,6 +411,8 @@ void HandleAction_UseItem(void)
 
     if (gLastUsedItem <= LAST_BALL || IS_ITEM_JOHTO_BALL(gLastUsedItem)) // is ball
     {
+        // A ball thrown from the bag is the one R offers next, like one thrown with R
+        SetLastUsedBall(gLastUsedItem);
         gBattlescriptCurrInstr = gBattlescriptsForBallThrow[ITEM_TO_BALL_NUMBER(gLastUsedItem)];
     }
     else if (gLastUsedItem == ITEM_POKE_DOLL || gLastUsedItem == ITEM_FLUFFY_TAIL)

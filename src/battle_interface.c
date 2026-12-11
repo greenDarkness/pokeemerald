@@ -3709,6 +3709,38 @@ static u16 GetNextBall(u16 currentBall)
     return currentBall;
 }
 
+// The last ball the player threw, ITEM_NONE if none. The save holds it, so that R still offers
+// it once the game is loaded again.
+static u16 GetLastUsedBall(void)
+{
+    u32 number = gSaveBlock1Ptr->lastUsedBall;
+
+    if (number == 0 || number > LAST_BALL_NUMBER)
+        return ITEM_NONE;
+    return BALL_NUMBER_TO_ITEM(number);
+}
+
+// For every ball the player throws, from the bag or with R: it is the one R offers from then on
+void SetLastUsedBall(u16 ball)
+{
+    gSaveBlock1Ptr->lastUsedBall = ITEM_TO_BALL_NUMBER(ball);
+    gBallToDisplay = ball;
+}
+
+// (a ball that ran out leaves its slot empty until the bag is opened)
+static u16 GetFirstBallInBag(void)
+{
+    struct BagPocket *ballsPocket = &gBagPockets[BALLS_POCKET];
+    u32 i;
+
+    for (i = 0; i < ballsPocket->capacity; i++)
+    {
+        if (ballsPocket->itemSlots[i].itemId != ITEM_NONE)
+            return ballsPocket->itemSlots[i].itemId;
+    }
+    return ITEM_NONE;
+}
+
 // Check if we can throw the last used ball
 bool8 CanThrowLastUsedBall(void)
 {
@@ -3775,17 +3807,12 @@ void TryAddLastUsedBallItemSprites(void)
     // Initialize ball to display if not set, or reinitialize if current ball is no longer in bag
     if (gBallToDisplay == ITEM_NONE || !CheckBagHasItem(gBallToDisplay, 1))
     {
-        if (gLastUsedBall != ITEM_NONE && CheckBagHasItem(gLastUsedBall, 1))
-            gBallToDisplay = gLastUsedBall;
+        u16 lastUsedBall = GetLastUsedBall();
+
+        if (lastUsedBall != ITEM_NONE && CheckBagHasItem(lastUsedBall, 1))
+            gBallToDisplay = lastUsedBall;
         else
-        {
-            // Use first ball in the balls pocket
-            struct BagPocket *ballsPocket = &gBagPockets[BALLS_POCKET];
-            if (ballsPocket->itemSlots[0].itemId != ITEM_NONE)
-                gBallToDisplay = ballsPocket->itemSlots[0].itemId;
-            else
-                gBallToDisplay = ITEM_NONE; // No balls available
-        }
+            gBallToDisplay = GetFirstBallInBag(); // ITEM_NONE if no balls are available
     }
     
     // If no balls are available at all, hide the menu
