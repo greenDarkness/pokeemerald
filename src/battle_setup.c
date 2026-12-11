@@ -41,6 +41,7 @@
 #include "data.h"
 #include "wild_encounter.h"
 #include "pokemon.h"
+#include "pokemon_storage_system.h"
 #include "pokedex.h"
 #include "constants/battle_frontier.h"
 #include "constants/battle_setup.h"
@@ -1606,22 +1607,76 @@ bool32 IsPlayerAboveTPLimitFromScriptPointer(const u8 *data)
     return IsPlayerAboveTrainerTPLimit(TrainerBattleLoadArg16(data + 2));
 }
 
+// Whether the trainer asks for a rematch: TryRematchTrainersPerDay made them no longer beaten
+static bool32 DoesTrainerWantTPRematch(u16 trainerId)
+{
+    return trainerId < TRAINERS_COUNT
+        && !HasTrainerBeenFought(trainerId)
+        && (gPokemonStoragePtr->trainerTpRematches[trainerId / 8] >> (trainerId % 8)) & 1;
+}
+
+static void SetTrainerWantsTPRematch(u16 trainerId, bool32 wantsRematch)
+{
+    if (trainerId >= TRAINERS_COUNT)
+        return;
+    if (wantsRematch)
+        gPokemonStoragePtr->trainerTpRematches[trainerId / 8] |= 1 << (trainerId % 8);
+    else
+        gPokemonStoragePtr->trainerTpRematches[trainerId / 8] &= ~(1 << (trainerId % 8));
+}
+
+static u16 GetTrainerLeadSpecies(u16 trainerId)
+{
+    const struct Trainer *trainer = &gTrainers[trainerId];
+
+    if (trainer->partySize == 0)
+        return SPECIES_NONE;
+
+    switch (trainer->partyFlags)
+    {
+    case 0:
+        return trainer->party.NoItemDefaultMoves[0].species;
+    case F_TRAINER_PARTY_CUSTOM_MOVESET:
+        return trainer->party.NoItemCustomMoves[0].species;
+    case F_TRAINER_PARTY_HELD_ITEM:
+        return trainer->party.ItemDefaultMoves[0].species;
+    case F_TRAINER_PARTY_CUSTOM_MOVESET | F_TRAINER_PARTY_HELD_ITEM:
+        return trainer->party.ItemCustomMoves[0].species;
+    }
+    return SPECIES_NONE;
+}
+
+// The first Pokemon of a trainer who asks for a rematch, whose types they show the player
+// instead of an exclamation mark (CheckTrainer). SPECIES_NONE if they don't ask for one.
+u16 GetTrainerRematchLeadSpecies(u16 trainerId)
+{
+    if (!DoesTrainerWantTPRematch(trainerId))
+        return SPECIES_NONE;
+    return GetTrainerLeadSpecies(trainerId);
+}
+
+u16 GetRematchLeadSpeciesFromScriptPointer(const u8 *data)
+{
+    return GetTrainerRematchLeadSpecies(TrainerBattleLoadArg16(data + 2));
+}
+
 static void SetTrainerSpottedPlayer(void)
 {
     gTrainerSpottedPlayer = gTrainerApproachedPlayer
                          || (gSelectedObjectEvent < OBJECT_EVENTS_COUNT && gObjectEvents[gSelectedObjectEvent].noticedPlayer);
 }
 
-// For a trainer battle the player won: 1 TP for each trainer
+// For a trainer battle the player won: its trainers count towards the next TP
 static void GiveTrainerPointsForBattle(void)
 {
     if (gBattleOutcome == B_OUTCOME_WON)
-        AddPlayerTP((gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS) ? 2 : 1);
+        CountBeatenTrainersForTP((gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS) ? 2 : 1);
 }
 
 // On a new day, the trainers the player has beaten and has more TP than the limit of may want
 // another battle: they are no longer beaten. With that many TP they don't walk up to the player
-// but exclaim (CheckTrainer). Not the trainers who call for their rematches (gRematchTable).
+// but show them the types of their lead Pokemon (CheckTrainer). Not the trainers who call for
+// their rematches (gRematchTable).
 void TryRematchTrainersPerDay(u16 days)
 {
     u32 tp = GetPlayerTP();
@@ -1640,7 +1695,10 @@ void TryRematchTrainersPerDay(u16 days)
         if (!HasTrainerBeenFought(i) || Random() < noRematch)
             continue;
         if (TrainerIdToRematchTableId(gRematchTable, i) == -1)
+        {
             ClearTrainerFlag(i);
+            SetTrainerWantsTPRematch(i, TRUE);
+        }
     }
 }
 
@@ -1669,8 +1727,12 @@ bool8 GetTrainerFlag(void)
 static void SetBattledTrainersFlags(void)
 {
     if (gTrainerBattleOpponent_B != 0)
+    {
         FlagSet(GetTrainerBFlag());
+        SetTrainerWantsTPRematch(gTrainerBattleOpponent_B, FALSE);
+    }
     FlagSet(GetTrainerAFlag());
+    SetTrainerWantsTPRematch(gTrainerBattleOpponent_A, FALSE);
 }
 
 static void UNUSED SetBattledTrainerFlag(void)

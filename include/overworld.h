@@ -95,10 +95,12 @@ u16 DidBadgeRaisePlayerAP(void);
 
 #define PLAYER_AP_MAX (1 + NUM_BADGES / 4) // the max AP with every badge (GetPlayerAPMax)
 #define PLAYER_TP_MAX 100
+#define TRAINERS_PER_TP 3 // how many trainers the player beats for 1 TP
 
 void SetPlayerTP(u32 tp);
 u32 GetPlayerTP(void);
 void AddPlayerTP(u32 tp);
+void CountBeatenTrainersForTP(u32 trainers);
 u32 GetPlayerTPShopDiscount(void);
 u32 GetPlayerKP(void);
 

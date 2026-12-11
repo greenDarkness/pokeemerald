@@ -604,7 +604,7 @@ u32 GetPlayerAP(void)
     return ap;
 }
 
-// Trainer points: 1 for every trainer the player beats (CB2_EndTrainerBattle). They make shops
+// Trainer points: 1 for every TRAINERS_PER_TP trainers the player beats (CB2_EndTrainerBattle). They make shops
 // cheaper (GetPlayerTPShopDiscount), and a trainer whose .tpLimit the player has more TP than
 // no longer walks up to them, and may ask for a rematch (see src/trainer_see.c: CheckTrainer,
 // and TryRematchTrainersPerDay).
@@ -627,6 +627,14 @@ u32 GetPlayerTP(void)
 void AddPlayerTP(u32 tp)
 {
     SetPlayerTP(GetPlayerTP() + tp);
+}
+
+// For the trainers of a battle the player won: every TRAINERS_PER_TP of them are worth 1 TP
+void CountBeatenTrainersForTP(u32 trainers)
+{
+    trainers += GetGameStat(GAME_STAT_PLAYER_TP_TRAINERS);
+    AddPlayerTP(trainers / TRAINERS_PER_TP);
+    SetGameStat(GAME_STAT_PLAYER_TP_TRAINERS, trainers % TRAINERS_PER_TP);
 }
 
 // What the player's TP take off the prices of the Poke Marts, in percent

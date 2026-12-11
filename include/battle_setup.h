@@ -44,6 +44,8 @@ bool32 GetTrainerFlagFromScriptPointer(const u8 *data);
 bool32 IsPlayerAboveTrainerTPLimit(u16 trainerId);
 bool32 IsPlayerAboveTPLimitFromScriptPointer(const u8 *data);
 void TryRematchTrainersPerDay(u16 days);
+u16 GetTrainerRematchLeadSpecies(u16 trainerId);
+u16 GetRematchLeadSpeciesFromScriptPointer(const u8 *data);
 void SetTrainerFacingDirection(void);
 u8 GetTrainerBattleMode(void);
 bool8 GetTrainerFlag(void);

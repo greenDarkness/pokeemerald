@@ -1,5 +1,5 @@
 @ Gains of the player's own stats: max IP (item points) and max AP (action points). Both are
-@ announced with the level-up fanfare. (TP, trainer points, are gained silently: AddPlayerTP.)
+@ announced with the level-up fanfare. (TP, trainer points, are gained silently: CountBeatenTrainersForTP.)
 
 @ Raises the player's max IP by VAR_0x8000 and tells them how much they gained (nothing, if max
 @ IP is as high as it gets).

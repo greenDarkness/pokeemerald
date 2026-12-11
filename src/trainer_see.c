@@ -19,18 +19,38 @@
 #include "constants/event_objects.h"
 #include "constants/event_object_movement.h"
 #include "constants/field_effects.h"
+#include "constants/rgb.h"
 #include "constants/songs.h"
 #include "constants/trainer_types.h"
 #include "gba/io_reg.h"
 
+extern const u16 gObjectEventPal_Npc1[];
 extern const u16 gObjectEventPal_Npc3[];
+extern const u16 gFieldEffectObjectPalette0[];
 
-#define OBJ_EVENT_PAL_TAG_NPC_3 0x1105
+// The emotes over the people's heads keep their colors at night and in the weather: they don't
+// share the people's palettes, but have the same colors under tags of their own that no blend
+// touches (BLEND_IMMUNE_FLAG), like the Pokemon's emotes (OBJ_EVENT_PAL_TAG_EMOTES).
+#define EMOTE_PAL_TAG_NPC_1     0x8501
+#define EMOTE_PAL_TAG_NPC_3     0x8502
+#define EMOTE_PAL_TAG_GENERAL_0 0x8503
+
+static const struct SpritePalette sSpritePalette_EmoteNpc1 =
+{
+    .data = gObjectEventPal_Npc1,
+    .tag = EMOTE_PAL_TAG_NPC_1,
+};
 
 static const struct SpritePalette sSpritePalette_Npc3 =
 {
     .data = gObjectEventPal_Npc3,
-    .tag = OBJ_EVENT_PAL_TAG_NPC_3,
+    .tag = EMOTE_PAL_TAG_NPC_3,
+};
+
+static const struct SpritePalette sSpritePalette_EmoteGeneral0 =
+{
+    .data = gFieldEffectObjectPalette0,
+    .tag = EMOTE_PAL_TAG_GENERAL_0,
 };
 
 // this file's functions
@@ -61,6 +81,10 @@ static bool8 JumpInPlaceBuriedTrainer(u8 taskId, struct Task *task, struct Objec
 static bool8 WaitRevealBuriedTrainer(u8 taskId, struct Task *task, struct ObjectEvent *trainerObj);
 
 static void SpriteCB_TrainerIcons(struct Sprite *sprite);
+static bool32 SetEmotePalette(struct Sprite *sprite, const struct SpritePalette *palette);
+static void MoveIconOverObjectEvent(struct Sprite *sprite, u8 objEventId);
+static bool32 ShowTrainerTypeEmote(struct ObjectEvent *trainerObj, u16 species);
+static void SpriteCB_TrainerTypeEmote(struct Sprite *sprite);
 
 // IWRAM common
 COMMON_DATA u16 gWhichTrainerToFaceAfterBattle = 0;
@@ -82,6 +106,7 @@ static const u8 sEmotion_EggGfx[] = INCGFX_U8("graphics/field_effects/pics/emoti
 static const u8 sEmotion_ItemBallGfx[] = INCGFX_U8("graphics/field_effects/pics/emotion_itemball.png", ".4bpp");
 static const u8 sEmotion_TMIconGfx[] = INCGFX_U8("graphics/field_effects/pics/emotion_tm.png", ".4bpp");
 static const u8 sEmotion_TradeGfx[] = INCGFX_U8("graphics/field_effects/pics/emotion_trade.png", ".4bpp");
+static const u8 sEmotion_TypesGfx[] = INCGFX_U8("graphics/field_effects/pics/emotion_types.png", ".4bpp", "-mwidth 2 -mheight 2");
 
 static u8 (*const sDirectionalApproachDistanceFuncs[])(struct ObjectEvent *trainerObj, s16 range, s16 x, s16 y) =
 {
@@ -515,17 +540,28 @@ static u8 CheckTrainer(u8 objectEventId)
     if (approachDistance != 0)
     {
         // The player has more TP than the trainer's limit: the trainer only exclaims, once, and
-        // has to be talked to for the battle. Having seen the player they still use their .items0
+        // has to be talked to for the battle. Having seen the player they still use their .items0.
+        // A trainer who asks for a rematch shows the types of their lead Pokemon instead of an
+        // exclamation mark, to its cry
         if (CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE && IsPlayerAboveTPLimitFromScriptPointer(scriptPtr))
         {
             struct ObjectEvent *trainerObj = &gObjectEvents[objectEventId];
 
             if (!trainerObj->noticedPlayer)
             {
+                u16 species = GetRematchLeadSpeciesFromScriptPointer(scriptPtr);
+
                 trainerObj->noticedPlayer = TRUE;
-                ObjectEventGetLocalIdAndMap(trainerObj, &gFieldEffectArguments[0], &gFieldEffectArguments[1], &gFieldEffectArguments[2]);
-                FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON);
-                PlaySE(SE_PIN);
+                if (species != SPECIES_NONE && ShowTrainerTypeEmote(trainerObj, species))
+                {
+                    PlayCry_Normal(species, 0);
+                }
+                else
+                {
+                    ObjectEventGetLocalIdAndMap(trainerObj, &gFieldEffectArguments[0], &gFieldEffectArguments[1], &gFieldEffectArguments[2]);
+                    FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON);
+                    PlaySE(SE_PIN);
+                }
             }
             return 0;
         }
@@ -950,6 +986,17 @@ void TryPrepareSecondApproachingTrainer(void)
 #define sYOffset    data[4]
 #define sFldEffId   data[7]
 
+// Gives an emote its palette that no blend touches. Without a free palette it keeps its own.
+static bool32 SetEmotePalette(struct Sprite *sprite, const struct SpritePalette *palette)
+{
+    u8 paletteNum = LoadSpritePalette(palette);
+
+    if (paletteNum == 0xFF)
+        return FALSE;
+    sprite->oam.paletteNum = paletteNum;
+    return TRUE;
+}
+
 u8 FldEff_ExclamationMarkIcon(void)
 {
     u8 spriteId = CreateSpriteAtEnd(&sSpriteTemplate_ExclamationQuestionMark, 0, 0, 0x53);
@@ -957,7 +1004,8 @@ u8 FldEff_ExclamationMarkIcon(void)
     if (spriteId != MAX_SPRITES)
     {
         SetIconSpriteData(&gSprites[spriteId], FLDEFF_EXCLAMATION_MARK_ICON, 0);
-        UpdateSpritePaletteByTemplate(&sSpriteTemplate_ExclamationQuestionMark, &gSprites[spriteId]);
+        if (!SetEmotePalette(&gSprites[spriteId], &sSpritePalette_EmoteNpc1))
+            UpdateSpritePaletteByTemplate(&sSpriteTemplate_ExclamationQuestionMark, &gSprites[spriteId]);
     }
 
     return 0;
@@ -981,7 +1029,8 @@ u8 FldEff_QuestionMarkIcon(void)
     if (spriteId != MAX_SPRITES)
     {
         SetIconSpriteData(&gSprites[spriteId], FLDEFF_QUESTION_MARK_ICON, 1);
-        UpdateSpritePaletteByTemplate(&sSpriteTemplate_ExclamationQuestionMark, &gSprites[spriteId]);
+        if (!SetEmotePalette(&gSprites[spriteId], &sSpritePalette_EmoteNpc1))
+            UpdateSpritePaletteByTemplate(&sSpriteTemplate_ExclamationQuestionMark, &gSprites[spriteId]);
     }
 
     return 0;
@@ -991,7 +1040,10 @@ u8 FldEff_HeartIcon(void)
 {
     u8 spriteId = CreateSpriteAtEnd(&sSpriteTemplate_HeartIcon, 0, 0, 0x52);
     if (spriteId != MAX_SPRITES)
+    {
         SetIconSpriteData(&gSprites[spriteId], FLDEFF_HEART_ICON, 0);
+        SetEmotePalette(&gSprites[spriteId], &sSpritePalette_EmoteGeneral0);
+    }
 
     return 0;
 }
@@ -1093,16 +1145,140 @@ static void SpriteCB_TrainerIcons(struct Sprite *sprite)
     }
     else
     {
-        struct Sprite *objEventSprite = &gSprites[gObjectEvents[objEventId].spriteId];
-        sprite->sYOffset += sprite->sYVelocity;
-        sprite->x = objEventSprite->x;
-        sprite->y = objEventSprite->y - 16;
-        sprite->x2 = objEventSprite->x2;
-        sprite->y2 = objEventSprite->y2 + sprite->sYOffset;
-        if (sprite->sYOffset)
-            sprite->sYVelocity++;
-        else
-            sprite->sYVelocity = 0;
+        MoveIconOverObjectEvent(sprite, objEventId);
+    }
+}
+
+// An emote stays over its person's head, where it hops up once
+static void MoveIconOverObjectEvent(struct Sprite *sprite, u8 objEventId)
+{
+    struct Sprite *objEventSprite = &gSprites[gObjectEvents[objEventId].spriteId];
+
+    sprite->sYOffset += sprite->sYVelocity;
+    sprite->x = objEventSprite->x;
+    sprite->y = objEventSprite->y - 16;
+    sprite->x2 = objEventSprite->x2;
+    sprite->y2 = objEventSprite->y2 + sprite->sYOffset;
+    if (sprite->sYOffset)
+        sprite->sYVelocity++;
+    else
+        sprite->sYVelocity = 0;
+}
+
+// The emote of a trainer who asks for a rematch: the types of their first Pokemon, in a box like
+// the exclamation mark's, a pixel bigger all around. It is the symbol of the Pokemon's first
+// type, in that type's color, on the color of its second type (on white if it has only one).
+// emotion_types.png has a frame for each type, in the order of the types; its colors are only
+// places in the palette, which is made here for the two types (see tech/type_emotes.py).
+#include "data/type_emotes.h"
+
+#define sTimer  data[5]
+
+#define TYPE_EMOTE_FRAMES     90
+#define TYPE_EMOTE_FRAME_SIZE (4 * TILE_SIZE_4BPP)
+
+// Places in the emote's palette
+#define TYPE_EMOTE_COLOR_BACKGROUND 1
+#define TYPE_EMOTE_COLOR_SYMBOL     2
+#define TYPE_EMOTE_COLOR_DARK       3  // the symbol's outline and the gaps in it
+#define TYPE_EMOTE_COLOR_RIM        14 // the box's, as the exclamation mark's
+#define TYPE_EMOTE_COLOR_LINE       15
+
+// Every two types have a palette under a tag of their own, that no blend touches like the
+// other emotes'
+#define EMOTE_PAL_TAG_TYPES 0x8600
+
+// (the tiles of the Pokemon's type are copied into the sprite's)
+static const struct SpriteFrameImage sSpriteImageTable_TypeEmote[] =
+{
+    {
+        .data = sEmotion_TypesGfx,
+        .size = TYPE_EMOTE_FRAME_SIZE
+    }
+};
+
+static const struct SpriteTemplate sSpriteTemplate_TypeEmote =
+{
+    .tileTag = TAG_NONE,
+    .paletteTag = TAG_NONE,
+    .oam = &sOamData_Icons,
+    .anims = gDummySpriteAnimTable,
+    .images = sSpriteImageTable_TypeEmote,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_TrainerTypeEmote
+};
+
+// The palette of the emote of a Pokemon with these types. 0xFF without a free palette.
+static u8 LoadTypeEmotePalette(u8 first, u8 second)
+{
+    u16 colors[16] = {0};
+    struct SpritePalette palette;
+    u16 symbol = sTypeEmoteColors[first];
+
+    colors[TYPE_EMOTE_COLOR_BACKGROUND] = (second == first) ? RGB_WHITE : sTypeEmoteColors[second];
+    colors[TYPE_EMOTE_COLOR_SYMBOL] = symbol;
+    colors[TYPE_EMOTE_COLOR_DARK] = RGB(GET_R(symbol) * 9 / 20, GET_G(symbol) * 9 / 20, GET_B(symbol) * 9 / 20);
+    colors[TYPE_EMOTE_COLOR_RIM] = RGB_WHITE;
+    colors[TYPE_EMOTE_COLOR_LINE] = RGB_BLACK;
+
+    palette.data = colors;
+    palette.tag = EMOTE_PAL_TAG_TYPES + first * NUMBER_OF_MON_TYPES + second;
+    return LoadSpritePalette(&palette);
+}
+
+static bool32 ShowTrainerTypeEmote(struct ObjectEvent *trainerObj, u16 species)
+{
+    u8 first = gSpeciesInfo[species].types[0];
+    u8 second = gSpeciesInfo[species].types[1];
+    struct Sprite *sprite;
+    u8 spriteId, paletteNum;
+
+    if (first >= NUMBER_OF_MON_TYPES || second >= NUMBER_OF_MON_TYPES)
+        return FALSE;
+
+    paletteNum = LoadTypeEmotePalette(first, second);
+    if (paletteNum == 0xFF)
+        return FALSE;
+
+    spriteId = CreateSpriteAtEnd(&sSpriteTemplate_TypeEmote, 0, 0, 0x53);
+    if (spriteId == MAX_SPRITES)
+    {
+        FieldEffectFreePaletteIfUnused(paletteNum);
+        return FALSE;
+    }
+
+    sprite = &gSprites[spriteId];
+    sprite->oam.paletteNum = paletteNum;
+    sprite->oam.priority = 1;
+    sprite->coordOffsetEnabled = TRUE;
+    sprite->sLocalId = trainerObj->localId;
+    sprite->sMapNum = trainerObj->mapNum;
+    sprite->sMapGroup = trainerObj->mapGroup;
+    sprite->sYVelocity = -5;
+    sprite->sYOffset = 0;
+    sprite->sTimer = 0;
+    RequestSpriteCopy(&sEmotion_TypesGfx[first * TYPE_EMOTE_FRAME_SIZE],
+                      (u8 *)OBJ_VRAM0 + sprite->oam.tileNum * TILE_SIZE_4BPP,
+                      TYPE_EMOTE_FRAME_SIZE);
+    sprite->callback(sprite);
+    return TRUE;
+}
+
+static void SpriteCB_TrainerTypeEmote(struct Sprite *sprite)
+{
+    u8 objEventId;
+
+    if (TryGetObjectEventIdByLocalIdAndMap(sprite->sLocalId, sprite->sMapNum, sprite->sMapGroup, &objEventId)
+     || ++sprite->sTimer > TYPE_EMOTE_FRAMES)
+    {
+        u8 paletteNum = sprite->oam.paletteNum;
+
+        DestroySprite(sprite);
+        FieldEffectFreePaletteIfUnused(paletteNum);
+    }
+    else
+    {
+        MoveIconOverObjectEvent(sprite, objEventId);
     }
 }
 
@@ -1112,6 +1288,7 @@ static void SpriteCB_TrainerIcons(struct Sprite *sprite)
 #undef sYVelocity
 #undef sYOffset
 #undef sFldEffId
+#undef sTimer
 
 u8 GetCurrentApproachingTrainerObjectEventId(void)
 {

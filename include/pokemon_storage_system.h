@@ -24,6 +24,10 @@ struct PokemonStorage
     /*0x0004*/ struct BoxPokemon boxes[TOTAL_BOXES_COUNT][IN_BOX_COUNT];
     /*0x8344*/ u8 boxNames[TOTAL_BOXES_COUNT][BOX_NAME_LENGTH + 1];
     /*0x83C2*/ u8 boxWallpapers[TOTAL_BOXES_COUNT];
+    // A bit for each trainer who asks for a rematch (TryRematchTrainersPerDay in src/battle_setup.c).
+    // Nothing to do with the boxes: SaveBlock1 has no room left for it and this block's last
+    // sector does. A save made before it loads with none set.
+    /*0x83D0*/ u8 trainerTpRematches[ROUND_BITS_TO_BYTES(MAX_TRAINERS_COUNT)];
 };
 
 extern struct PokemonStorage *gPokemonStoragePtr;
