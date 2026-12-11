@@ -637,7 +637,6 @@ gSpecials::
 	def_special GetHiddenGrottoEgg
 	def_special GiveHiddenGrottoEgg
 	def_special InitBeastRoamers
-	def_special DidBadgeRaisePlayerAP
 	def_special HerbShop_SetupShop
 	def_special HerbShop_GetMission
 	def_special HerbShop_GetWork

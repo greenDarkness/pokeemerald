@@ -236,8 +236,8 @@ OlivineCity_Gym_EventScript_JasmineVictory::
 	call Common_EventScript_PlayGymBadgeFanfare
 	msgbox OlivineCity_Gym_Text_JasmineBadgeSpeech, MSGBOX_DEFAULT
 	setflag FLAG_BADGE06_GET
-	call Common_EventScript_TryGainAP
 	setflag FLAG_DEFEATED_OLIVINE_CITY_GYM
+	call Common_EventScript_GymLeaderPoints
 	addvar VAR_NUM_BADGES, 1
 	setvar VAR_0x8008, 6
 	call Common_EventScript_SetGymTrainers

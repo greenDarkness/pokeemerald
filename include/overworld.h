@@ -91,10 +91,11 @@ u32 GetPlayerIPMax(void);
 void SetPlayerAP(u32 ap);
 u32 GetPlayerAP(void);
 u32 GetPlayerAPMax(void);
-u16 DidBadgeRaisePlayerAP(void);
 
-#define PLAYER_AP_MAX (1 + NUM_BADGES / 4) // the max AP with every badge (GetPlayerAPMax)
+#define NUM_GYM_LEADERS 24 // the 8 of Hoenn, of Kanto and of Johto
+#define PLAYER_AP_MAX (1 + NUM_GYM_LEADERS) // the max AP with every GYM leader beaten (GetPlayerAPMax)
 #define PLAYER_TP_MAX 100
+#define PLAYER_KP_MAX 100
 #define TRAINERS_PER_TP 3 // how many trainers the player beats for 1 TP
 
 void SetPlayerTP(u32 tp);
@@ -103,6 +104,8 @@ void AddPlayerTP(u32 tp);
 void CountBeatenTrainersForTP(u32 trainers);
 u32 GetPlayerTPShopDiscount(void);
 u32 GetPlayerKP(void);
+void AddPlayerKP(u32 kp);
+void GiveGymLeaderPoints(void);
 
 void ApplyNewEncryptionKeyToGameStats(u32 newKey);
 void LoadObjEventTemplatesFromHeader(void);

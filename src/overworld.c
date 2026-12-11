@@ -61,6 +61,7 @@ extern u8 sNewGameBirchSpeechMode;
 #include "secret_base.h"
 #include "sound.h"
 #include "start_menu.h"
+#include "string_util.h"
 #include "task.h"
 #include "tileset_anims.h"
 #include "time_events.h"
@@ -551,38 +552,53 @@ u32 GetPlayerIP(void)
     return ip;
 }
 
-static u32 CountBadges(void)
+// The flag each GYM leader's script sets when the player beats them. The regions share their
+// badge flags, so these, not the badges, tell how many leaders are beaten.
+static const u16 sGymLeaderFlags[NUM_GYM_LEADERS] =
+{
+    FLAG_DEFEATED_RUSTBORO_GYM,
+    FLAG_DEFEATED_DEWFORD_GYM,
+    FLAG_DEFEATED_MAUVILLE_GYM,
+    FLAG_DEFEATED_LAVARIDGE_GYM,
+    FLAG_DEFEATED_PETALBURG_GYM,
+    FLAG_DEFEATED_FORTREE_GYM,
+    FLAG_DEFEATED_MOSSDEEP_GYM,
+    FLAG_DEFEATED_SOOTOPOLIS_GYM,
+    FLAG_DEFEATED_BROCK,
+    FLAG_DEFEATED_MISTY,
+    FLAG_DEFEATED_LT_SURGE,
+    FLAG_DEFEATED_ERIKA,
+    FLAG_DEFEATED_KOGA,
+    FLAG_DEFEATED_SABRINA,
+    FLAG_DEFEATED_BLAINE,
+    FLAG_DEFEATED_LEADER_GIOVANNI,
+    FLAG_DEFEATED_VIOLET_GYM,
+    FLAG_DEFEATED_AZALEA_TOWN_GYM,
+    FLAG_DEFEATED_GOLDENROD_CITY_GYM,
+    FLAG_DEFEATED_ECRUTEAK_CITY_GYM,
+    FLAG_DEFEATED_CIANWOOD_GYM,
+    FLAG_DEFEATED_OLIVINE_CITY_GYM,
+    FLAG_DEFEATED_MAHOGANY_TOWN_GYM,
+    FLAG_DEFEATED_BLACKTHORN_GYM,
+};
+
+static u32 CountBeatenGymLeaders(void)
 {
     u32 i;
-    u32 badges = 0;
+    u32 leaders = 0;
 
-    for (i = 0; i < NUM_BADGES; i++)
+    for (i = 0; i < NUM_GYM_LEADERS; i++)
     {
-        if (FlagGet(FLAG_BADGE01_GET + i))
-            badges++;
+        if (FlagGet(sGymLeaderFlags[i]))
+            leaders++;
     }
-    return badges;
+    return leaders;
 }
 
-// The player starts with 1 AP and gets 1 more for their 4th and for their 8th badge,
-// whichever GYMs they come from (every region uses the same badge flags)
+// The player starts with 1 AP and gets 1 more for every GYM leader they beat
 u32 GetPlayerAPMax(void)
 {
-    return 1 + CountBadges() / 4;
-}
-
-// For the script that gives a badge (Common_EventScript_TryGainAP): whether that badge raised
-// the max AP. GYMs of other regions give the same badges again, so GAME_STAT_PLAYER_AP_MAX keeps
-// the max AP the player has been told about.
-u16 DidBadgeRaisePlayerAP(void)
-{
-    u32 maxAp = GetPlayerAPMax();
-    u32 knownMaxAp = GetGameStat(GAME_STAT_PLAYER_AP_MAX);
-
-    if (knownMaxAp < 1)
-        knownMaxAp = 1;
-    SetGameStat(GAME_STAT_PLAYER_AP_MAX, maxAp);
-    return maxAp > knownMaxAp && CountBadges() % 4 == 0;
+    return 1 + CountBeatenGymLeaders();
 }
 
 void SetPlayerAP(u32 ap)
@@ -604,7 +620,8 @@ u32 GetPlayerAP(void)
     return ap;
 }
 
-// Trainer points: 1 for every TRAINERS_PER_TP trainers the player beats (CB2_EndTrainerBattle). They make shops
+// Trainer points: 1 for every TRAINERS_PER_TP trainers the player beats (CB2_EndTrainerBattle),
+// and 1 for every GYM leader (GiveGymLeaderPoints). They make shops
 // cheaper (GetPlayerTPShopDiscount), and a trainer whose .tpLimit the player has more TP than
 // no longer walks up to them, and may ask for a rematch (see src/trainer_see.c: CheckTrainer,
 // and TryRematchTrainersPerDay).
@@ -651,10 +668,80 @@ u32 GetPlayerTPShopDiscount(void)
     return 0;
 }
 
-// Knowledge points: nothing gives any yet
+// Knowledge points: only the GYM leaders give any yet
 u32 GetPlayerKP(void)
 {
-    return GetGameStat(GAME_STAT_PLAYER_KP);
+    u32 kp = GetGameStat(GAME_STAT_PLAYER_KP);
+
+    if (kp > PLAYER_KP_MAX)
+        kp = PLAYER_KP_MAX;
+    return kp;
+}
+
+void AddPlayerKP(u32 kp)
+{
+    kp += GetPlayerKP();
+    if (kp > PLAYER_KP_MAX)
+        kp = PLAYER_KP_MAX;
+    SetGameStat(GAME_STAT_PLAYER_KP, kp);
+}
+
+static const u8 sText_YouGained[] = _("You gained ");
+static const u8 sText_GainedAP[] = _("1 AP");
+static const u8 sText_GainedIP[] = _("1 IP");
+static const u8 sText_GainedTP[] = _("1 TP");
+static const u8 sText_GainedKP[] = _("1 KP");
+static const u8 sText_GainedComma[] = _(", ");
+static const u8 sText_GainedCommaNewLine[] = _(",\n");
+static const u8 sText_GainedAnd[] = _(" and ");
+static const u8 sText_GainedNewLineAnd[] = _("\nand ");
+static const u8 sText_GainedEnd[] = _("!");
+
+// For the script of a GYM leader the player has just beaten for the first time
+// (Common_EventScript_GymLeaderPoints): 1 of each of the player's points. Max AP comes with the
+// leader's flag (GetPlayerAPMax), which that script has set; the others are given here unless
+// they are as high as they get. Leaves what the player gained in gStringVar4.
+void GiveGymLeaderPoints(void)
+{
+    const u8 *gained[4];
+    u32 count = 0;
+    u32 i;
+    u32 before;
+    u8 *str;
+
+    gained[count++] = sText_GainedAP;
+    SetPlayerAP(GetPlayerAPMax());
+
+    before = GetPlayerIPMax();
+    SetPlayerIPMax(before + 1);
+    SetPlayerIP(GetPlayerIPMax());
+    if (GetPlayerIPMax() > before)
+        gained[count++] = sText_GainedIP;
+
+    before = GetPlayerTP();
+    AddPlayerTP(1);
+    if (GetPlayerTP() > before)
+        gained[count++] = sText_GainedTP;
+
+    before = GetPlayerKP();
+    AddPlayerKP(1);
+    if (GetPlayerKP() > before)
+        gained[count++] = sText_GainedKP;
+
+    // Two to a line: "You gained 1 AP, 1 IP,\n1 TP and 1 KP!"
+    str = StringCopy(gStringVar4, sText_YouGained);
+    for (i = 0; i < count; i++)
+    {
+        if (i != 0)
+        {
+            if (i == count - 1)
+                str = StringCopy(str, i == 2 ? sText_GainedNewLineAnd : sText_GainedAnd);
+            else
+                str = StringCopy(str, i == 2 ? sText_GainedCommaNewLine : sText_GainedComma);
+        }
+        str = StringCopy(str, gained[i]);
+    }
+    StringCopy(str, sText_GainedEnd);
 }
 
 void ApplyNewEncryptionKeyToGameStats(u32 newKey)

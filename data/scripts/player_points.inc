@@ -1,5 +1,6 @@
-@ Gains of the player's own stats: max IP (item points) and max AP (action points). Both are
-@ announced with the level-up fanfare. (TP, trainer points, are gained silently: CountBeatenTrainersForTP.)
+@ Gains of the player's own stats: max AP (action points), max IP (item points), TP (trainer
+@ points) and KP (knowledge points), announced with the level-up fanfare. (The TP for beating
+@ trainers are gained silently: CountBeatenTrainersForTP.)
 
 @ Raises the player's max IP by VAR_0x8000 and tells them how much they gained (nothing, if max
 @ IP is as high as it gets).
@@ -14,13 +15,13 @@ Common_EventScript_GainIP::
 	waitbuttonpress
 	return
 
-@ Max AP comes from the badges (GetPlayerAPMax): call this right after giving one, it tells the
-@ player if that badge was worth an AP.
-Common_EventScript_TryGainAP::
-	specialvar VAR_RESULT, DidBadgeRaisePlayerAP
-	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_NopReturn
+@ Every GYM leader is worth 1 max AP, 1 max IP, 1 TP and 1 KP the first time the player beats
+@ them. Call this once, right after setting the leader's FLAG_DEFEATED_ flag (of
+@ sGymLeaderFlags): max AP is counted from those flags. It tells the player what they gained.
+Common_EventScript_GymLeaderPoints::
+	callnative GiveGymLeaderPoints
 	playfanfare MUS_LEVEL_UP
-	message Common_Text_GainedAP
+	message gStringVar4
 	waitmessage
 	waitfanfare
 	waitbuttonpress
@@ -28,6 +29,3 @@ Common_EventScript_TryGainAP::
 
 Common_Text_GainedIP:
 	.string "You gained {STR_VAR_1} IP!$"
-
-Common_Text_GainedAP:
-	.string "You gained 1 AP!$"

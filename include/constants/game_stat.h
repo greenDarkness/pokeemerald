@@ -56,9 +56,9 @@
 #define GAME_STAT_PLAYER_IP                   52
 #define GAME_STAT_PLAYER_AP                   53
 #define GAME_STAT_PLAYER_IP_MAX               54
-#define GAME_STAT_PLAYER_AP_MAX               55 // Max AP comes from the badge count (GetPlayerAPMax); this is the max AP last announced (DidBadgeRaisePlayerAP)
-#define GAME_STAT_PLAYER_TP                   56 // Trainer points: 1 for every TRAINERS_PER_TP trainers beaten, up to PLAYER_TP_MAX (CountBeatenTrainersForTP)
-#define GAME_STAT_PLAYER_KP                   57 // Knowledge points: nothing gives any yet, only the trainer card shows them
+#define GAME_STAT_PLAYER_AP_MAX               55 // Not stored: max AP comes from the GYM leaders beaten (GetPlayerAPMax), GetGameStatValue gives it for this
+#define GAME_STAT_PLAYER_TP                   56 // Trainer points: 1 for every TRAINERS_PER_TP trainers beaten (CountBeatenTrainersForTP) and 1 a GYM leader, up to PLAYER_TP_MAX
+#define GAME_STAT_PLAYER_KP                   57 // Knowledge points: 1 a GYM leader (GiveGymLeaderPoints), up to PLAYER_KP_MAX; only the trainer card shows them
 #define GAME_STAT_PLAYER_TP_TRAINERS          58 // Trainers beaten since the last TP, less than TRAINERS_PER_TP
 
 #define NUM_USED_GAME_STATS                   59
